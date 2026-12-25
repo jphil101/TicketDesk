@@ -794,6 +794,7 @@ select.inp{appearance:auto}
     <div id="syncPanel" class="sync-panel"></div>
     <section class="more-sec"><h3 class="sec-h">Notifications</h3><div id="notifyPanel" class="sync-panel"></div></section>
     <section class="more-sec"><h3 class="sec-h">TRUCE targets</h3><div id="trucePanel" class="sync-panel"></div></section>
+    <section class="more-sec"><h3 class="sec-h">Display</h3><div id="viewPanel" class="sync-panel"></div></section>
     <section class="more-sec"><h3 class="sec-h">Celebrations</h3><div id="funPanel" class="sync-panel"></div></section>
     <section class="more-sec"><h3 class="sec-h">Recently deleted</h3><div id="trashPanel" class="sync-panel"></div></section>
     <section class="more-sec">
@@ -1383,12 +1384,15 @@ function matrixHTML(u, i, scope) {
 function controlsHTML(scope, u, i, btn) {
   return segHTML('u', 'Urgency', u, scope) + segHTML('i', 'Impact', i, scope) + `<div class="readout-wrap">${matrixHTML(u, i, scope)}${btn || ''}</div>`;
 }
+// Simpler tickets (Settings → Display, on unless switched off): rows leave out urgency and impact.
+const simpleRows = () => { const s = S.settings.get('view'); return !s || s.simple !== false; };
 function ticketHTML(t, ctx = {}) {
   const p = prioOf(t);
   const meta = [];
   const chip = truceChip(t);   // its own item, so a wrapped line never starts with a separator
   if (t.ruleId) { const r = S.rules.get(t.ruleId); meta.push(`<span class="rep">${ICON.repeat}${esc(r ? (r.habit ? 'Habit · ' : '') + freqText(r) : 'Recurring')}</span>`); }
-  if (t.done) meta.push(`P${p}`);          // urgency and impact live in the ticket sheet; the badge already says the priority
+  if (t.done) meta.push(`P${p}`);          // open tickets have the badge instead
+  if (!simpleRows()) meta.push(`${LEVEL_S[t.urgency]} urgency · ${LEVEL_S[t.impact]} impact`);
   const today = todayKey();
   const carriedDays = ctx.carried ? Math.max(1, diffDays(t.carriedFrom || t.day, today)) : 0;
   const stale = !t.done && carriedDays >= STALE_DAYS && !(t.keptOn && diffDays(t.keptOn, today) < STALE_DAYS);
@@ -1892,7 +1896,7 @@ $('#openRecur').addEventListener('click', () => { recurBox.open = true; recurBox
 /* ---------- render ---------- */
 const view = $('#view');
 let shownView = null;
-function changed() { S.hist = null; truceLearnCache = null; render(); renderRules(); renderGuestBadge(); if (guestDlg.open) renderGuestPanel(); if (more.open) { renderTrashPanel(); if (!truceDirty) renderTrucePanel(); } scheduleGen(); }
+function changed() { S.hist = null; truceLearnCache = null; render(); renderRules(); renderGuestBadge(); if (guestDlg.open) renderGuestPanel(); if (more.open) { renderTrashPanel(); renderViewPanel(); if (!truceDirty) renderTrucePanel(); } scheduleGen(); }
 function render() {
   updateTabs(); updateAddingTo();
   $('#nextId').textContent = S.loaded ? `Next: ${tidN(nextSeq())}` : '';
@@ -2176,7 +2180,7 @@ function drawQR(box, text, tries = 0) {
     box.innerHTML = `<svg viewBox="0 0 ${n} ${n}" shape-rendering="crispEdges"><path d="${d}" fill="var(--qr-fg)"/></svg>`;
   } catch { box.hidden = true; }
 }
-function openMore() { unlinkArmed = false; rekeyArmed = false; $('#syncPanel').dataset.sig = ''; renderSyncPanel(); renderTrucePanel(); renderFunPanel(); renderTrashPanel(); if (!more.open) more.showModal(); loadNotify(); }
+function openMore() { unlinkArmed = false; rekeyArmed = false; $('#syncPanel').dataset.sig = ''; renderSyncPanel(); renderTrucePanel(); renderViewPanel(); renderFunPanel(); renderTrashPanel(); if (!more.open) more.showModal(); loadNotify(); }
 async function copyText(text, what) {
   try { await navigator.clipboard.writeText(text); toast(`${what} copied`); }
   catch { const el = $('#keyText'); if (el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select the key and copy it.'); }
@@ -3362,6 +3366,12 @@ function fanfare(rect, banner) {
     document.body.appendChild(b); setTimeout(() => b.remove(), 2000);
   }
 }
+function renderViewPanel() {
+  const box = $('#simpleTgl');
+  if (box) { box.checked = simpleRows(); return; }
+  $('#viewPanel').innerHTML = `<label class="tgl"><input type="checkbox" id="simpleTgl"${simpleRows() ? ' checked' : ''}><span><b>Simpler tickets</b><small>Leaves “Med urgency · Med impact” off each ticket. The priority badge stays, and you’ll find both inside the ticket.</small></span></label>`;
+}
+$('#viewPanel').addEventListener('change', e => { if (e.target.id === 'simpleTgl') store.save('settings', {...(S.settings.get('view') || {}), id: 'view', simple: e.target.checked}); });
 function renderFunPanel() {
   const n = closedCount(), on = celebrateOn(), pct = Math.round(fanfareChance(n + 1) * 100), met = metCheers();
   const metN = CHEERS.filter(c => met[c.id]).length;

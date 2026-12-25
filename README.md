@@ -15,6 +15,7 @@ A low-friction personal ticketing app. Type what needs doing, tap **Urgency** an
 - **Quick capture:** share text or a link from any Android app into Ticket Desk, or open `/?new=…` from an iOS Shortcut or Siri. Links you share are saved in the ticket's notes.
 - **Guest links:** share a QR code or link that lets someone send you tickets (*Drop-off*), or send tickets and see your open tickets read-only (*Drop-off + view*). You choose how long it works (1 hour to 1 week). You review every guest ticket before it goes on your list.
 - **Find** (search icon, or `/`): searches every ticket, open or closed, by name, note, comment or number.
+- **Simpler tickets** (Settings → Display, on by default): ticket rows leave out urgency and impact, since the priority badge already sums them up. Switch it off to show them. The choice syncs to your other devices.
 - **Dropped:** close a ticket without doing it. It stays in your history (Day view and a *Dropped* filter in Done) and doesn't count as done or as a miss.
 - **Habits:** switch on *This is a habit* for a recurring task. If it isn't done by the end of its day it's recorded as missed, with no carry-over and no TRUCE. Ticking a missed habit later marks it done for that day.
 - **Recurring tasks** (daily, weekdays, weekly, every 2 weeks, monthly) are added to your day automatically. If last time's copy is still open it moves forward instead of piling up.

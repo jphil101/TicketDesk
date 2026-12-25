@@ -80,6 +80,23 @@ const newKey = () => Array.from({length: 20}, () => '0123456789ABCDEFGHJKMNPQRST
     await p.context().close();
   }
 
+  { // ---------- simpler tickets ----------
+    const key = newKey(), A = await open({}, key), B = await open({...devices['iPhone 13']}, key);
+    const refresh = async p => { await p.evaluate(() => dispatchEvent(new Event('focus'))); await p.waitForTimeout(900); };
+    await A.goto(BASE); await A.waitForTimeout(700); await A.fill('#taskName', 'Row text'); await A.press('#taskName', 'Enter'); await A.waitForTimeout(900);
+    const text = p => p.textContent(`${li('Row text')} .task-meta`);
+    assert.doesNotMatch(await text(A), /urgency|impact/); assert.match(await A.getAttribute(`${li('Row text')} .pbadge`, 'title'), /Medium urgency, Medium impact/);
+    await A.click('#openMore'); assert.ok(await A.isChecked('#simpleTgl'), 'on by default'); await A.click('#simpleTgl'); await A.click('#moreClose');
+    assert.match(await text(A), /Med urgency · Med impact/); await A.waitForTimeout(900);
+    await B.goto(BASE); await B.waitForTimeout(1200); assert.match(await text(B), /Med urgency · Med impact/, 'the other device follows');
+    await B.click('#sync'); assert.ok(!(await B.isChecked('#simpleTgl'))); await B.click('#simpleTgl'); await B.waitForTimeout(900); await B.click('#moreClose'); assert.doesNotMatch(await text(B), /urgency/);
+    await A.click('#openMore'); await refresh(A); assert.ok(await A.isChecked('#simpleTgl'), 'an open Settings sheet follows too'); await A.click('#moreClose');
+    await A.reload(); await A.waitForTimeout(700); assert.doesNotMatch(await text(A), /urgency/);
+    await A.click(`${li('Row text')} .check`); await A.waitForTimeout(200); assert.match(await text(A), /P3/);
+    step('Settings: simpler tickets on by default, can be switched off, and syncs');
+    await A.context().close(); await B.context().close();
+  }
+
   { // ---------- guests ----------
     const key = newKey(), A = await open({}, key), B = await open({}, key);
     await A.goto(BASE); await A.waitForTimeout(800); await B.goto(BASE); await B.waitForTimeout(800);
