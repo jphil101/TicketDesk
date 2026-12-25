@@ -2,6 +2,7 @@
 //   DATABASE_URL=postgres://… DB_DRIVER=pg node dev-server.mjs
 // Without DATABASE_URL the app still runs; sync reports that it isn't set up.
 import http from 'node:http';
+import { createHash } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,7 +32,7 @@ http.createServer(async (req, res) => {
   if (!file.startsWith(root + path.sep)) { res.writeHead(403); return res.end('Forbidden'); }
   try {
     const data = await readFile(file);
-    res.writeHead(200, { 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { ETag: `"${createHash('sha1').update(data).digest('hex')}"`, 'Content-Type': types[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
     res.end(data);
   } catch {
     res.writeHead(404); res.end('Not found');

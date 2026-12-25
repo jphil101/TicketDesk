@@ -56,6 +56,21 @@ test('guest links', { skip }, async t => {
     assert.equal((await owner({ action: 'status' })).json.active.submissions, 1);
   });
 
+  await t.test('a guest can follow their ticket: waiting, added, done, or closed', async () => {
+    const ids = [];
+    for (const name of ['one', 'two', 'three', 'four']) ids.push((await guest(submitToken, { action: 'submit', name, urgency: 1, impact: 1 })).json.id);
+    const look = async () => { const s = (await guest(submitToken, { action: 'info', ids })).json.statuses; return ids.map(id => s[id]); };
+    assert.deepEqual(await look(), ['waiting', 'waiting', 'waiting', 'waiting']);
+    const t0 = Date.now() + 1000, body = (i, x) => ({ id: 'tk' + i, seq: 20 + i, name: 'n', urgency: 1, impact: 1, day: '2026-11-05', done: false, ...x });
+    const put = (i, at, x) => ({ kind: 'tasks', id: 'tk' + i, updatedAt: at, body: body(i, x) });
+    await sync({ changes: [...ids.map((id, i) => ({ kind: 'requests', id, updatedAt: t0, body: { id, name: 'n', urgency: 1, impact: 1, status: i === 3 ? 'declined' : 'added', ...(i === 3 ? {} : { taskId: 'tk' + i }) } })), put(0, t0), put(1, t0), put(2, t0)] });
+    assert.deepEqual(await look(), ['added', 'added', 'added', 'declined']);
+    await sync({ changes: [put(0, t0 + 1, { done: true, doneAt: t0 }), put(1, t0 + 1, { done: true, dropped: true, doneAt: t0 }), { kind: 'tasks', id: 'tk2', updatedAt: t0 + 1, deleted: true }] });
+    assert.deepEqual(await look(), ['done', 'closed', 'closed', 'declined']);
+    await sync({ changes: [...ids.map(id => ({ kind: 'requests', id, updatedAt: t0 + 2, deleted: true })), ...[0, 1].map(i => ({ kind: 'tasks', id: 'tk' + i, updatedAt: t0 + 2, deleted: true }))] });
+    await query('update guest_links set submissions = 1', []);
+  });
+
   await t.test('submissions reach the owner through sync, and can be resolved', async () => {
     const r = await sync({ since: 0 });
     const reqs = r.json.changes.filter(c => c.kind === 'requests' && !c.deleted);

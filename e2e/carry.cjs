@@ -1,4 +1,5 @@
 const {chromium, devices} = require('playwright');
+const {rows, row} = require('./util.cjs');
 const assert = require('assert');
 const BASE = process.env.E2E_BASE || 'http://localhost:3300';
 const pad = n => String(n).padStart(2, '0');
@@ -24,7 +25,7 @@ const step = s => console.log('✓', s);
   await p.goto(BASE);
   await p.evaluate(([t, r]) => { localStorage.setItem('td.tasks', JSON.stringify(t)); localStorage.setItem('td.rules', JSON.stringify(r)); }, [seedTasks, seedRules]);
   await p.reload(); await p.waitForTimeout(900);
-  const stored = await p.evaluate(() => Object.fromEntries(JSON.parse(localStorage.getItem('td.tasks')).map(t => [t.id, t])));
+  const stored = Object.fromEntries((await rows(p)).map(t => [t.id, t]));
   assert.equal(stored.a.day, T); assert.equal(stored.a.carriedFrom, Y);
   assert.equal(stored.b.day, T); assert.equal(stored.b.carriedFrom, D3);
   assert.equal(stored.c.day, Y, 'finished task stays on its day');
@@ -52,7 +53,7 @@ const step = s => console.log('✓', s);
   await p.click('.moved-note .link-btn'); await p.waitForTimeout(200);
 
   await p.click('[data-id="b"] .task-main'); await p.fill('#editDay', TM); await p.click('#editForm button[type="submit"]'); await p.waitForTimeout(300);
-  const b2 = await p.evaluate(() => JSON.parse(localStorage.getItem('td.tasks')).find(t => t.id === 'b'));
+  const b2 = await row(p, t => t.id === 'b');
   assert.equal(b2.day, TM); assert.equal(b2.carriedFrom, null); step('moving a carried task to another day clears its carried mark');
 
   // Sync to a second device
@@ -70,7 +71,7 @@ const step = s => console.log('✓', s);
   await q.clock.install({time: late});
   await q.goto(BASE); await q.fill('#taskName', 'Late night task'); await q.click('#addBtn'); await q.waitForTimeout(300);
   await q.clock.runFor(3 * 60 * 1000); await q.waitForTimeout(400);
-  const lt = await q.evaluate(() => JSON.parse(localStorage.getItem('td.tasks'))[0]);
+  const lt = (await rows(q))[0];
   const next = new Date(late); next.setDate(next.getDate() + 1);
   assert.equal(lt.day, key(next)); assert.equal(lt.carriedFrom, key(late));
   assert.equal(await q.$$eval('.carried-sec .task-name', els => els.length), 1); step('page left open past midnight carries the task over by itself');

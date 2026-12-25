@@ -42,6 +42,12 @@ test('working hours: only time inside them counts', () => {
   assert.equal(pastTruce(ticket, at('2026-11-16T10:00:00')), false, '2 working hours used of 4');
   assert.equal(pastTruce(ticket, at('2026-11-16T13:30:00')), true, '5.5 working hours used of 4');
   assert.equal(pastTruce({ ...ticket, pauses: [{ from: at('2026-11-16T09:00:00'), until: at('2026-11-16T12:00:00') }] }, at('2026-11-16T13:30:00')), false, 'a 3 h pause in working time buys it back');
+  // snoozed Friday 18:00 to Wednesday, with a shorter pause inside it: the overlap isn't taken off twice
+  const snoozed = { truce: { start: at('2026-11-13T17:00:00'), res: 4 * H, wh }, pauses: [
+    { from: at('2026-11-13T18:00:00'), until: at('2026-11-18T00:00:00'), reason: 'snooze' }, { from: at('2026-11-16T09:00:00'), until: at('2026-11-17T18:00:00') }] };
+  assert.equal(pastTruce(snoozed, at('2026-11-17T17:00:00')), false, 'snoozed: never late');
+  assert.equal(pastTruce(snoozed, at('2026-11-18T11:30:00')), false, '1 h before + 2.5 h after the snooze');
+  assert.equal(pastTruce(snoozed, at('2026-11-18T12:30:00')), true, '1 h before + 3.5 h after the snooze');
   assert.equal(pastTruce({ truce: { start: at('2026-11-13T17:00:00'), res: 4 * H } }, at('2026-11-13T22:00:00')), true, 'no hours set: around the clock');
 });
 

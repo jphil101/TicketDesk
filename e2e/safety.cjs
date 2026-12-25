@@ -1,5 +1,6 @@
 // Recently deleted, changing the sync key, and the complete backup.
 const {chromium, devices} = require('playwright');
+const {rows, row} = require('./util.cjs');
 const assert = require('assert'), fs = require('fs');
 const BASE = process.env.E2E_BASE || 'http://localhost:3300';
 const step = s => console.log('✓', s);
@@ -55,7 +56,7 @@ const step = s => console.log('✓', s);
   const fresh = {...old, id: 'z2', task: {...old.task, id: 'z2', name: 'Recent'}, deletedAt: Date.now() - 29 * 864e5};
   await L.evaluate(t => localStorage.setItem('td.trash', JSON.stringify(t)), [old, fresh]);
   await L.reload(); await L.waitForTimeout(700);
-  const left = await L.evaluate(() => JSON.parse(localStorage.getItem('td.trash')).map(x => x.task.name));
+  const left = (await rows(L, 'trash')).map(x => x.task.name);
   assert.deepEqual(left, ['Recent']); step('deleted tickets are removed for good after 30 days');
 
   // ----- Complete backup -----

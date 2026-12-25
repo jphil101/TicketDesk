@@ -1,4 +1,5 @@
 const {chromium, devices} = require('playwright');
+const {rows, row} = require('./util.cjs');
 const assert = require('assert'), fs = require('fs');
 const BASE = process.env.E2E_BASE || 'http://localhost:3300', step = s => console.log('✓', s);
 const pad = n => String(n).padStart(2, '0');
@@ -17,23 +18,21 @@ const dk = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.
       await p.waitForTimeout(150);
       assert.equal(await p.evaluate(() => document.activeElement.id), 'snzReason', 'reason box gets focus');
       if (reason !== null) await p.fill('#snzReason', reason);
-      if (pick) { await p.fill('#snzDay', pick); await p.click('#snoozePop [data-snz="pick"]'); } else await p.press('#snzReason', 'Enter');
+      if (pick) { await p.fill('#snzDay', pick); await p.click('#snoozePop [data-snz="pick"]'); } else { await p.press('#snzReason', 'Enter'); if (reason && reason.trim()) { await p.waitForTimeout(80); assert.ok(await p.isVisible('#snoozePop'), 'Enter alone does not snooze'); await p.keyboard.press('Enter'); } }
       await p.waitForTimeout(250);
     };
     await snz('   ', null);
-    assert.ok(await p.isVisible('#snzErr')); assert.equal((await p.evaluate(() => JSON.parse(localStorage.getItem('td.tasks'))[0])).day, dk(0), 'blank reason: not snoozed');
+    assert.ok(await p.isVisible('#snzErr')); assert.equal((await rows(p))[0].day, dk(0), 'blank reason: not snoozed');
     await p.keyboard.press('Escape');
     step(`${name}: a blank reason is refused`);
-    await snz('Waiting for the invoice', null);           // Enter = first option (tomorrow)
-    let t = await p.evaluate(() => JSON.parse(localStorage.getItem('td.tasks'))[0]);
+    await snz('Waiting for the invoice', null);           // Enter moves to the days, Enter again takes Tomorrow
+    let t = (await rows(p))[0];
     assert.equal(t.day, dk(1)); assert.equal(t.comments.length, 1); assert.equal(t.comments[0].text, 'Waiting for the invoice'); assert.equal(t.comments[0].to, dk(1));
-    // bring it back to today to snooze again with "pick a day"
-    await p.evaluate(() => { const a = JSON.parse(localStorage.getItem('td.tasks')); a[0].day = a[0].day; localStorage.setItem('td.tasks', JSON.stringify(a)); });
     await p.click('[data-nav="next"]'); await p.waitForTimeout(150);
     await snz('Plumber away till Friday', dk(4));
-    t = await p.evaluate(() => JSON.parse(localStorage.getItem('td.tasks'))[0]);
+    t = (await rows(p))[0];
     assert.equal(t.day, dk(4)); assert.equal(t.comments.length, 2);
-    step(`${name}: reasons saved as comments (Enter = tomorrow; picked day works)`);
+    step(`${name}: reasons saved as comments (Enter never picks a day by itself; picked day works)`);
     await p.click('[data-nav="today"]'); for (let i = 0; i < 4; i++) await p.click('[data-nav="next"]'); await p.waitForTimeout(150);
     const d = await p.$('[data-id="a"] .t-notes');
     assert.ok(d && !(await d.evaluate(e => e.open)), 'collapsed by default');
@@ -48,9 +47,10 @@ const dk = n => { const d = new Date(); d.setDate(d.getDate() + n); return `${d.
     assert.ok(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     step(`${name}: collapsed “2 comments” section under the ticket, bullet list when opened, remembers open state`);
     if (await p.isVisible('[data-id="a"] .snz')) await p.click('[data-id="a"] .snz'); else { await p.click('[data-id="a"] .task-main'); await p.click('#editSnooze'); }
-    await p.fill('#snzReason', 'one more'); await p.press('#snzReason', 'Enter'); await p.waitForTimeout(200);
+    assert.deepEqual(await p.$$eval('#snoozePop [data-reason]', e => e.map(x => x.textContent)), ['Plumber away till Friday', 'Waiting for the invoice'], 'past reasons offered, newest first');
+    await p.fill('#snzReason', 'one more'); await p.press('#snzReason', 'Enter'); await p.keyboard.press('Enter'); await p.waitForTimeout(200);
     await p.click('#toast button'); await p.waitForTimeout(200);
-    t = await p.evaluate(() => JSON.parse(localStorage.getItem('td.tasks'))[0]);
+    t = (await rows(p))[0];
     assert.equal(t.comments.length, 2); assert.equal(t.day, dk(4));
     step(`${name}: undo removes the snooze and its comment`);
     if (name === 'desktop') {

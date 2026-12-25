@@ -1,5 +1,6 @@
 // TRUCE working hours, the Dropped state, and habits.
 const {chromium, devices} = require('playwright');
+const {rows, row} = require('./util.cjs');
 const assert = require('assert');
 const BASE = process.env.E2E_BASE || 'http://localhost:3300';
 const step = s => console.log('✓', s);
@@ -10,7 +11,7 @@ const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
   const b = await chromium.launch(); const errs = [];
   const page = async (opts = {}) => { const c = await b.newContext({viewport: {width: 1200, height: 1000}, ...opts}); const p = await c.newPage();
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); return p; };
-  const stored = (p, name) => p.evaluate(n => JSON.parse(localStorage.getItem('td.tasks') || '[]').find(t => t.name === n), name);
+  const stored = (p, name) => row(p, t => t.name === name);
   const chip = (p, name) => p.textContent(`#view .task:has-text("${name}") .tc`);
   const add = async (p, name, u, i) => { await p.fill('#taskName', name); if (u) await p.click(`label[for="add-u-${u}"]`); if (i) await p.click(`label[for="add-i-${i}"]`); await p.click('#addBtn'); await p.waitForTimeout(150); };
   const jump = async (p, ms) => { await p.clock.fastForward(ms); await p.clock.runFor(61000); await p.waitForTimeout(150); };
@@ -85,9 +86,9 @@ const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
   assert.equal(await chip(I, 'Already did this'), 'Logged after the fact');
   assert.doesNotMatch(await I.textContent('#toast'), /TRUCE/);
   assert.doesNotMatch(await I.textContent('#view .task:has-text("Already did this") .task-meta'), /took/);
-  await I.evaluate(() => { const now = Date.now(), a = JSON.parse(localStorage.getItem('td.tasks'));
+  await I.evaluate(a => { const now = Date.now();
     a.push({id: 'late', seq: 2, name: 'Real late one', urgency: 3, impact: 3, day: a[0].day, done: true, createdAt: now - 6 * 36e5, doneAt: now - 36e5, updatedAt: 1, truce: {start: now - 6 * 36e5, resp: 9e5, res: 4 * 36e5}});
-    localStorage.setItem('td.tasks', JSON.stringify(a)); });
+    localStorage.setItem('td.tasks', JSON.stringify(a)); }, await rows(I));
   await I.reload(); await I.waitForTimeout(500);
   await add(I, 'Next P1', 3, 3);
   const nx = await stored(I, 'Next P1');
@@ -106,9 +107,9 @@ const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
   const inst = (r, n, seq) => ({id: 'r' + r.id + '-' + dk(n).replace(/-/g, ''), ruleId: r.id, seq, name: r.name, urgency: r.urgency, impact: r.impact, day: dk(n), done: false, doneAt: null, notes: '', createdAt: now - DAY, updatedAt: 1});
   await H.evaluate(([r, t]) => { localStorage.setItem('td.rules', JSON.stringify(r)); localStorage.setItem('td.tasks', JSON.stringify(t)); }, [[rule, plain], [inst(rule, -1, 1), inst(plain, -1, 2)]]);
   await H.reload();
-  await H.waitForFunction(() => { const t = JSON.parse(localStorage.getItem('td.tasks') || '[]'); return t.some(x => x.ruleId === 'H1' && !x.done) && t.some(x => x.ruleId === 'R2' && x.truce); }, null, {timeout: 8000});
+  for (let i = 0; i < 40; i++) { const t = await rows(H); if (t.some(x => x.ruleId === 'H1' && !x.done) && t.some(x => x.ruleId === 'R2' && x.truce)) break; await H.waitForTimeout(200); }
   await H.waitForTimeout(400);
-  const all = await H.evaluate(() => JSON.parse(localStorage.getItem('td.tasks')));
+  const all = await rows(H);
   const yest = all.find(x => x.ruleId === 'H1' && x.missed), today = all.find(x => x.ruleId === 'H1' && !x.done);
   assert.ok(yest && yest.dropped && yest.done, 'yesterday’s habit is recorded as missed');
   assert.ok(today && today.day === dk(0) && today.noTruce && !today.truce, 'a fresh copy for today, no TRUCE');
