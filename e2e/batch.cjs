@@ -1,4 +1,5 @@
 const {chromium, devices} = require('playwright');
+const {rows, row} = require('./util.cjs');
 const assert = require('assert'), http = require('http'), crypto = require('crypto');
 const ece = require('http_ece');
 const BASE = process.env.E2E_BASE || 'http://localhost:3300';
@@ -119,9 +120,9 @@ const waitFor = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now
   assert.ok(await L.isVisible('#snzErr'), 'a reason is required');
   assert.ok(await L.isVisible('#snoozePop'), 'menu stays open');
   await L.fill('#snzReason', 'Waiting for the quote'); await L.click('#snoozePop [data-snz]'); await L.waitForTimeout(300);
-  const s3 = await L.evaluate(() => JSON.parse(localStorage.getItem('td.tasks')).find(t => t.id === 's3'));
+  const s3 = await row(L, t => t.id === 's3');
   assert.equal(s3.day, dk(1)); assert.equal(s3.carriedFrom, null);
-  assert.equal(await L.$('#view [data-id="s3"]'), null, 'gone from today');
+  assert.equal(await L.$('#view .task[data-id="s3"]'), null, 'gone from today'); assert.ok(await L.$('.snoozed [data-id="s3"]'), 'listed under Snoozed');
   await L.click('#toast button'); await L.waitForTimeout(500);
   assert.ok(await L.$('.carried-sec [data-id="s3"]'), 'undo brings it back as carried');
   step('snooze menu moves a ticket to tomorrow; undo restores it');
@@ -134,7 +135,7 @@ const waitFor = async (fn, ms = 4000) => { const t = Date.now(); while (Date.now
   assert.equal(await L.evaluate(() => location.search), '', 'address cleaned');
   await L.screenshot({path: 'b-capture.png'});
   await L.click('#addBtn'); await L.waitForTimeout(300);
-  const cap = await L.evaluate(() => JSON.parse(localStorage.getItem('td.tasks')).find(t => t.name === 'Read this'));
+  const cap = await row(L, t => t.name === 'Read this');
   assert.equal(cap.notes, 'https://example.com/long/article?id=7'); assert.equal(cap.urgency, 3);
   await L.goto(BASE + '/#new=Call%20the%20bank'); await L.waitForTimeout(500);
   assert.equal(await L.inputValue('#taskName'), 'Call the bank');

@@ -1,4 +1,5 @@
 const {chromium, devices} = require('playwright');
+const {rows, row} = require('./util.cjs');
 const assert = require('assert');
 const BASE = process.env.E2E_BASE || 'http://localhost:3300';
 const step = s => console.log('✓', s);
@@ -62,7 +63,7 @@ const step = s => console.log('✓', s);
   assert.equal(await A.$('.inbox-sec'), null); assert.equal(await A.isVisible('#reqBadge'), false);
   await A.click('.task:has-text("Printer jammed") .task-main'); await A.waitForTimeout(200);
   assert.equal(await A.inputValue('#editNotes'), 'Requested by Sam'); await A.keyboard.press('Escape');
-  const acc = await A.evaluate(() => JSON.parse(localStorage.getItem('td.tasks')).find(t => t.name === 'Printer jammed on floor 2'));
+  const acc = await row(A, t => t.name === 'Printer jammed on floor 2');
   assert.ok(acc.ackAt && acc.truce.respStart && acc.truce.respStart <= acc.ackAt, 'response = guest sent → owner accepted');
   assert.match(await A.evaluate(() => document.querySelector('#editTruce').textContent), /from the guest sending it to you accepting it/);
   step('owner accepts one (P1 kept, “Requested by Sam”), declines one with working undo; badge clears');
@@ -92,8 +93,7 @@ const step = s => console.log('✓', s);
   step('view guest sees open tickets read-only, without notes');
 
   // Status seen from the other owner device (created elsewhere)
-  await B.click('#openGuests'); await B.waitForTimeout(700);
-  assert.match(await B.textContent('#guestPanel'), /made on another device/); step('other owner device shows the live link and can stop it');
+  await B.click('#openGuests'); await B.waitForSelector('#gqr svg', {timeout: 5000}); step('other owner device shows the live link with its QR code and can stop it');
   await B.click('[data-g="stop"]'); await B.waitForTimeout(500);
   await G2.fill('#gTask', 'After stop'); await G2.click('#gSend'); await G2.waitForTimeout(600);
   assert.match(await G2.textContent('#guestBody'), /This guest link has ended/); step('stop sharing cuts off a guest mid-session');
@@ -109,10 +109,10 @@ const step = s => console.log('✓', s);
   assert.match(await G3.textContent('#guestBody'), /This guest link has ended/); step('guest page closes itself when the hour is up');
 
   // Opening a guest link in the owner's own browser leaves the owner's desk alone
-  const before = await A.evaluate(() => localStorage.getItem('td.tasks'));
+  const before = JSON.stringify(await rows(A));
   await A.goto(link3); await A.waitForSelector('#guestApp', {state: 'visible', timeout: 8000}); assert.equal(await A.isVisible('#view'), false);
   await A.goto(BASE + '/#day'); await A.waitForTimeout(900);
-  assert.equal(await A.evaluate(() => localStorage.getItem('td.tasks')), before); assert.equal(await A.textContent('#syncText'), 'Synced');
+  assert.equal(JSON.stringify(await rows(A)), before); assert.equal(await A.textContent('#syncText'), 'Synced');
   step('guest mode in the owner’s own browser does not touch their desk');
 
   // Header fits on small phones

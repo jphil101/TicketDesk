@@ -91,7 +91,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-vi
 .hbtn:hover{border-color:var(--line-strong)}
 .sync:hover{border-color:var(--line-strong)}
 @media (max-width:600px){.hbtn span{display:none}.hbtn{width:38px;justify-content:center;padding:0}#openMore{display:none}}
-@media (max-width:420px){.brand-name{font-size:19px}.brand{gap:8px}.brand svg{width:26px;height:26px}}
+@media (max-width:420px){.brand-name{font-size:17px}.brand{gap:7px}.brand svg{width:24px;height:24px}.top{gap:8px}.top-acts{gap:5px}.sync{padding:5px 7px;letter-spacing:.03em}}
 @media (max-width:400px){.brand-name{font-size:17px}.top-acts{gap:4px}.hbtn{width:36px}}
 @media (max-width:370px){.brand-name{display:none}}
 
@@ -317,8 +317,8 @@ button:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-vi
 .filters{display:grid;gap:10px}
 .search{position:relative}
 .search svg{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--fg-3);pointer-events:none}
-#doneSearch{width:100%;font:500 16px/1.3 var(--f-body);padding:11px 12px 11px 38px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--fg)}
-#doneSearch:focus{outline:2px solid var(--ink);outline-offset:-1px}
+#doneSearch,#findQ{width:100%;box-sizing:border-box;font:500 16px/1.3 var(--f-body);padding:11px 12px 11px 38px;border:1px solid var(--line);border-radius:11px;background:var(--surface);color:var(--fg)}
+#doneSearch:focus,#findQ:focus{outline:2px solid var(--ink);outline-offset:-1px}
 .filter-row{display:flex;gap:8px 10px;flex-wrap:wrap;align-items:center}
 .fchip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:6px 12px;font-weight:600;font-size:13px;color:var(--fg-2);min-height:34px}
 .fchip[aria-pressed="true"]{background:var(--ink);border-color:var(--ink);color:var(--on-ink)}
@@ -408,7 +408,8 @@ textarea.inp{resize:vertical;min-height:72px;font-weight:400}
 .req .pbadge{margin:0}
 .req-status{font:600 10.5px/1 var(--f-mono);letter-spacing:.06em;text-transform:uppercase;padding:5px 7px;border-radius:6px;background:var(--surface-2);color:var(--fg-2)}
 .req.st-added .req-status{background:color-mix(in srgb,var(--good) 18%,transparent);color:var(--fg)}
-.req.st-declined{opacity:.72}
+.req.st-done .req-status{background:var(--good);color:var(--bg)}
+.req.st-declined,.req.st-closed{opacity:.72}
 .req.st-declined .req-status{background:color-mix(in srgb,var(--danger) 14%,transparent);color:var(--fg)}
 .req.editing{flex-direction:column;align-items:stretch}
 .req-edit{display:grid;gap:10px}
@@ -597,6 +598,34 @@ select.inp{appearance:auto}
 .pop button:hover,.pop button:focus-visible{background:var(--surface-2)}
 .pop small{color:var(--fg-3);font:500 12px/1 var(--f-mono)}
 
+.snz-past{display:flex;flex-wrap:wrap;gap:5px;margin:0 4px 6px}
+.pop .snz-past button{padding:5px 9px;border:1px solid var(--line);border-radius:999px;font-size:12.5px;color:var(--fg-2);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;box-sizing:border-box}
+.pop .snz-pick .mini{border:1px solid var(--line-strong);padding:9px 12px;font-weight:600}
+.snz-note{margin:6px 8px 4px;font-size:12px;color:var(--fg-3)}
+.pop button:focus-visible,.pop button[data-snz]:focus{outline:2px solid var(--ink);outline-offset:-2px}
+.snoozed{border:1px dashed var(--line-strong);border-radius:13px;background:color-mix(in srgb,var(--surface) 60%,transparent)}
+.snoozed summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;padding:11px 14px;font-weight:600;font-size:14px;color:var(--fg-2);border-radius:13px}
+.snoozed summary::-webkit-details-marker{display:none}
+.snoozed summary:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.snoozed summary .n{font:600 12px/1 var(--f-mono);color:var(--fg-3)}
+.snoozed summary .hint{margin-left:auto;font-weight:400;font-size:13px;color:var(--fg-3)}
+.snoozed ul{list-style:none;margin:0;padding:0 8px 8px;display:grid;gap:4px}
+.snoozed li{display:flex;align-items:center;gap:10px;border-radius:10px;padding:4px 6px 4px 4px;border-left:3px solid var(--pc)}
+.snoozed li:hover{background:var(--surface-2)}
+.sz-main{all:unset;cursor:pointer;flex:1;min-width:0;display:grid;gap:2px;padding:5px 8px;border-radius:8px}
+.sz-main:focus-visible{outline:2px solid var(--ink)}
+.sz-main .task-name,.find-row .task-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.snoozed .mini{flex:none}
+
+/* Find */
+.find-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.find-row{all:unset;box-sizing:border-box;width:100%;cursor:pointer;display:grid;gap:2px;padding:9px 12px;border-radius:10px;border-left:3px solid var(--pc);background:var(--surface-2)}
+.find-row:hover,.find-row:focus-visible{outline:2px solid var(--ink);outline-offset:-2px}
+.find-row.closed{border-left-color:var(--line-strong)}
+.find-row.closed .task-name{color:var(--fg-2)}
+.find-row mark{background:color-mix(in srgb,var(--p2) 32%,transparent);color:inherit;border-radius:3px}
+.find-row .snip{font-size:13px;color:var(--fg-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
 /* Notifications */
 .toggles{display:grid;gap:10px}
 .toggles.inline{display:flex;gap:10px 18px;flex-wrap:wrap}
@@ -646,6 +675,7 @@ select.inp{appearance:auto}
       <button type="button" class="sync" id="sync" data-state="loading" aria-label="Sync status. Open settings"><i></i><span id="syncText">Loading</span></button>
     </div>
     <div class="top-acts">
+      <button type="button" class="hbtn" id="openFind" aria-label="Find a ticket"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><span>Find</span></button>
       <button type="button" class="hbtn" id="openGuests" aria-label="Guest access"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M19 8v6M16 11h6"/></svg><span>Guests</span><b class="badge" id="reqBadge" hidden></b></button>
       <button type="button" class="hbtn" id="openRecur" aria-label="Recurring tasks"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 2l4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="M7 22l-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></svg><span>Recurring</span></button>
       <button type="button" class="hbtn" id="openMore" aria-label="Settings"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1.08-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1.08 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg><span>Settings</span></button>
@@ -686,7 +716,7 @@ select.inp{appearance:auto}
     </div>
   </details>
 
-  <p class="kbd-hint"><kbd>N</kbd> new task · <kbd>←</kbd><kbd>→</kbd> previous / next · <kbd>T</kbd> today · <kbd>1</kbd>–<kbd>4</kbd> switch view</p>
+  <p class="kbd-hint"><kbd>N</kbd> new task · <kbd>/</kbd> find · <kbd>←</kbd><kbd>→</kbd> previous / next · <kbd>T</kbd> today · <kbd>1</kbd>–<kbd>4</kbd> switch view</p>
 </div>
 
 <dialog id="editDlg" class="sheet-dlg" aria-labelledby="editTitle">
@@ -713,6 +743,7 @@ select.inp{appearance:auto}
         <button type="button" class="fchip" data-quick="7">In a week</button>
         <button type="button" class="fchip" id="editSnooze">Snooze with a reason…</button>
       </div>
+      <p class="note muted" id="editDayNote" hidden>Moving the day doesn’t pause TRUCE. Snooze it with a reason to pause the clock until then.</p>
     </div>
     <div class="field">
       <label class="fl" for="editNotes">Notes</label>
@@ -740,6 +771,17 @@ select.inp{appearance:auto}
       <button type="button" class="icon-btn" id="guestClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
     </div>
     <div id="guestPanel" class="sync-panel"></div>
+  </div>
+</dialog>
+
+<dialog id="findDlg" class="sheet-dlg" aria-labelledby="findTitle">
+  <div class="sheet find">
+    <div class="sheet-head">
+      <h2 id="findTitle">Find a ticket</h2>
+      <button type="button" class="icon-btn" id="findClose" aria-label="Close"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
+    </div>
+    <div class="search"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></svg><label for="findQ" class="sr">Search all tickets</label><input id="findQ" type="search" placeholder="Name, note, comment or T-012" autocomplete="off" enterkeyhint="search"></div>
+    <div id="findOut" aria-live="polite"></div>
   </div>
 </dialog>
 
@@ -898,17 +940,21 @@ let genTimer = 0;
 function scheduleGen() { clearTimeout(genTimer); genTimer = setTimeout(generate, 250); }
 function generate() {
   if (!S.loaded || !S.confirmed) return;
+  if (store.inflight) return scheduleGen();        // hear from the other devices first
   const today = todayKey();
   // Habits don't carry over: yesterday's unfinished copy is recorded as missed.
   const habits = new Set([...S.rules.values()].filter(r => r.habit).map(r => r.id));
   const missed = [...S.tasks.values()].filter(t => !t.done && t.ruleId && habits.has(t.ruleId) && t.day < today);
-  if (missed.length) { store.saveMany('tasks', missed.map(t => ({...t, done: true, dropped: true, missed: true, doneAt: +parseKey(addDays(t.day, 1)) - 1000, carriedFrom: null}))); return; }
+  if (missed.length) { store.auto('tasks', missed.map(t => ({...t, done: true, dropped: true, missed: true, doneAt: +parseKey(addDays(t.day, 1)) - 1000, carriedFrom: null}))); return; }
   // Carry over: unfinished tasks from earlier days move to today and remember the day they came from.
   const stale = [...S.tasks.values()].filter(t => !t.done && t.day < today);
-  if (stale.length) { store.saveMany('tasks', stale.map(t => ({...t, day: today, carriedFrom: t.carriedFrom || t.day}))); return; }
+  if (stale.length) { store.auto('tasks', stale.map(t => ({...t, day: today, carriedFrom: t.carriedFrom || t.day}))); return; }
   // Open tickets from before TRUCE existed start their clocks now.
   const untimed = [...S.tasks.values()].filter(t => !t.done && !t.truce && !t.noTruce);
-  if (untimed.length) { const now = Date.now(); store.saveMany('tasks', untimed.map(t => ({...t, truce: truceSnapshot(prioOf(t), truceStartFor(now, t.day))}))); return; }
+  if (untimed.length) { const now = Date.now(); store.auto('tasks', untimed.map(t => ({...t, truce: truceSnapshot(prioOf(t), truceStartFor(now, t.day))}))); return; }
+  // Snoozes from before snoozing paused TRUCE get their pause now, finished tickets included.
+  const unpaused = [...S.tasks.values()].map(withSnoozePauses).filter(Boolean);
+  if (unpaused.length) return store.auto('tasks', unpaused);
   for (const x of [...S.trash.values()]) if (Date.now() - x.deletedAt > TRASH_DAYS * 864e5) store.remove('trash', x.id);
   // Reviewed guest requests are kept 30 days so guests can see the outcome, then removed.
   for (const r of [...S.requests.values()]) if (r.status && r.resolvedAt && Date.now() - r.resolvedAt > 30 * 864e5) store.remove('requests', r.id);
@@ -917,24 +963,168 @@ function generate() {
     const due = latestDue(r, today);
     if (!due) continue;
     const open = [...S.tasks.values()].filter(t => t.ruleId === r.id && !t.done).sort((a, b) => b.day.localeCompare(a.day));
-    store.save('rules', {...r, lastGen: due, updatedAt: Date.now()});
+    store.auto('rules', [{...r, lastGen: due}]);
     if (open.length && !r.habit) {
-      if (open[0].day < due) store.save('tasks', {...open[0], day: due, updatedAt: Date.now()});
+      if (open[0].day < due) store.auto('tasks', [{...open[0], day: due}]);
     } else {
       const id = 'r' + r.id + '-' + due.replace(/-/g, '');
       if (!S.tasks.has(id)) {
         const now = Date.now();
-        // a habit gets a fresh copy each due day and no TRUCE clock
-        store.save('tasks', {id, ruleId: r.id, seq: nextSeq(), name: r.name, urgency: r.urgency, impact: r.impact, day: due, done: false, doneAt: null, notes: '', createdAt: now, updatedAt: now,
-          ...(r.habit ? {noTruce: true} : {truce: truceSnapshot(prio(r.urgency, r.impact), truceStartFor(now, due))})});
+        // a habit gets a fresh copy each due day and no TRUCE clock. Stamped with the start of its day, so
+        // if another device already made, finished or deleted this copy, that version stands.
+        store.auto('tasks', [{id, ruleId: r.id, seq: nextSeq(), name: r.name, urgency: r.urgency, impact: r.impact, day: due, done: false, doneAt: null, notes: '', createdAt: now, updatedAt: startOfDayMs(due),
+          ...(r.habit ? {noTruce: true} : {truce: truceSnapshot(prio(r.urgency, r.impact), truceStartFor(now, due))})}]);
       }
     }
   }
 }
 
-/* ---------- storage: this device first, then /api/sync when a sync key is set ---------- */
+/* ---------- this device's copy ---------- */
+// IndexedDB, one record per ticket: a change writes that ticket only, there's far more room than
+// localStorage allows, and two open tabs can't overwrite each other's lists. The rows, the unsent
+// changes (outbox) and the sync cursor are written together, so a crash can't leave them disagreeing.
+// Browsers without IndexedDB keep using localStorage, whole lists at a time.
 const K = {tasks: 'td.tasks', rules: 'td.rules', requests: 'td.requests', settings: 'td.settings', trash: 'td.trash', outbox: 'td.outbox', cursor: 'td.cursor', key: 'td.key', lastOk: 'td.lastSync'};
 const lsList = kind => { const a = lsGet(K[kind], []); return Array.isArray(a) ? a.filter(VALID[kind]) : []; };
+const lsOutbox = () => { const o = lsGet(K.outbox, {}); return o && typeof o === 'object' && !Array.isArray(o) ? o : {}; };
+const idbReq = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+const idbDone = tx => new Promise((res, rej) => { tx.oncomplete = () => res(); tx.onabort = tx.onerror = () => rej(tx.error || new Error('aborted')); });
+const splitKey = k => { const n = k.indexOf(':'); return [k.slice(0, n), k.slice(n + 1)]; };
+const STORES = ['rows', 'outbox', 'meta'];
+const disk = {
+  db: null, rows: new Set(), out: new Set(), cursor: false, clear: false, queued: false, warned: 0,
+  open() {
+    return new Promise(res => {
+      let rq; const late = setTimeout(() => res(null), 5000), end = v => { clearTimeout(late); res(v); };
+      try { rq = indexedDB.open('ticketdesk', 1); } catch { return end(null); }
+      rq.onupgradeneeded = () => { for (const n of STORES) if (!rq.result.objectStoreNames.contains(n)) rq.result.createObjectStore(n); };
+      rq.onsuccess = () => { const db = rq.result; db.onversionchange = () => db.close(); end(db); };
+      rq.onerror = rq.onblocked = () => end(null);
+    });
+  },
+  async load() {
+    const d = {rows: new Map(), outbox: {}, cursor: 0};
+    this.db = await this.open();
+    if (this.db) {
+      try {
+        const tx = this.db.transaction(STORES), all = n => Promise.all([idbReq(tx.objectStore(n).getAllKeys()), idbReq(tx.objectStore(n).getAll())]);
+        const [[rk, rv], [ok, ov], cur] = await Promise.all([all('rows'), all('outbox'), idbReq(tx.objectStore('meta').get('cursor'))]);
+        rk.forEach((k, i) => d.rows.set(k, rv[i])); ok.forEach((k, i) => { d.outbox[k] = ov[i]; }); d.cursor = Number(cur) || 0;
+      } catch { this.db = null; }
+    }
+    if (!this.db) {
+      for (const kind of KINDS) for (const o of lsList(kind)) d.rows.set(kind + ':' + o.id, o);
+      if (lsGet('td.idb', false)) toast('This browser couldn’t open the tickets saved on this device. Reload the page to try again.');
+      return {...d, outbox: lsOutbox(), cursor: Number(lsGet(K.cursor, 0)) || 0};
+    }
+    // Lists left by the localStorage version (or by a tab still running it) move in here once.
+    let found = false;
+    for (const kind of KINDS) for (const o of lsList(kind)) {
+      found = true;
+      const k = kind + ':' + o.id, cur = d.rows.get(k);
+      if (!cur || (o.updatedAt || 0) >= (cur.updatedAt || 0)) { d.rows.set(k, o); this.rows.add(k); }
+    }
+    if (found) {
+      for (const [k, e] of Object.entries(lsOutbox())) if (!d.outbox[k]) { d.outbox[k] = e; this.out.add(k); }
+      d.cursor = 0; this.cursor = true;            // then compare everything with the server once
+      d.moved = () => { for (const kind of [...KINDS, 'outbox', 'cursor']) try { localStorage.removeItem(K[kind]); } catch {} };
+    }
+    lsSet('td.idb', true);
+    return d;
+  },
+  touch(kind, id) { this.rows.add(kind + ':' + id); this.soon(); },
+  touchOut(k) { this.out.add(k); this.soon(); },
+  soon() { if (!this.queued) { this.queued = true; Promise.resolve().then(() => this.flush()); } },
+  async flush() {
+    this.queued = false;
+    const rows = [...this.rows], out = [...this.out], cursor = this.cursor, clear = this.clear;
+    if (!rows.length && !out.length && !cursor && !clear) return true;
+    this.rows.clear(); this.out.clear(); this.cursor = false; this.clear = false;
+    for (let attempt = 0; ; attempt++) {
+      try { await this.write(rows, out, cursor, clear); break; }
+      catch (e) {
+        // iOS drops the connection while an app is in the background: open it again and retry once.
+        if (attempt || (e && e.name === 'QuotaExceededError')) {
+          for (const k of rows) this.rows.add(k); for (const k of out) this.out.add(k); this.cursor = this.cursor || cursor; this.clear = this.clear || clear;
+          if (Date.now() - this.warned > 60000) { this.warned = Date.now(); toast(e && e.name === 'QuotaExceededError' ? 'This device is out of storage, so the last change isn’t saved on it.' : 'The last change couldn’t be saved on this device. Reload the page to try again.'); }
+          return false;
+        }
+        this.db = await this.open();
+      }
+    }
+    if (rows.length && tabs) tabs.postMessage(rows.map(k => { const [kind, id] = splitKey(k); return [kind, id, S[kind].get(id) || null]; }));
+    return true;
+  },
+  write(rows, out, cursor, clear) {
+    if (!this.db) {
+      for (const kind of new Set(rows.map(k => splitKey(k)[0]))) lsSet(K[kind], [...S[kind].values()]);
+      if (out.length) lsSet(K.outbox, store.outbox);
+      if (cursor) lsSet(K.cursor, store.cursor);
+      return;
+    }
+    const tx = this.db.transaction(STORES, 'readwrite'), R = tx.objectStore('rows'), O = tx.objectStore('outbox');
+    if (clear) for (const n of STORES) tx.objectStore(n).clear();
+    for (const k of rows) { const [kind, id] = splitKey(k), v = S[kind].get(id); v ? R.put(v, k) : R.delete(k); }
+    for (const k of out) store.outbox[k] ? O.put(store.outbox[k], k) : O.delete(k);
+    if (cursor) tx.objectStore('meta').put(store.cursor, 'cursor');
+    return idbDone(tx);
+  },
+  // Unsent changes left behind by a tab that was closed before it could send them.
+  async adopt() {
+    if (!this.db) return;
+    try {
+      const O = this.db.transaction('outbox').objectStore('outbox'), [keys, vals] = await Promise.all([idbReq(O.getAllKeys()), idbReq(O.getAll())]);
+      keys.forEach((k, i) => { const e = vals[i]; if (!store.outbox[k] && !this.out.has(k) && e && Date.now() - (e.queuedAt || 0) > 20000) store.outbox[k] = e; });
+    } catch {}
+  },
+  wipe() { this.rows.clear(); this.out.clear(); this.cursor = false; this.clear = true; this.soon(); },       // emptied together with the next write
+};
+// Other tabs of this app in the same browser: pass saved rows along, and follow a changed sync key.
+const tabs = typeof BroadcastChannel === 'function' ? new BroadcastChannel('ticketdesk') : null;
+if (tabs) tabs.onmessage = e => {
+  if (!S.loaded || !Array.isArray(e.data)) return;
+  let hit = false;
+  for (const [kind, id, body] of e.data) {
+    const cur = VALID[kind] && S[kind].get(id);
+    if (!VALID[kind] || store.outbox[kind + ':' + id] || (body && cur && (cur.updatedAt || 0) > (body.updatedAt || 0))) continue;
+    if (!body) hit = S[kind].delete(id) || hit;
+    else if (VALID[kind](body) && !same(cur, body)) { S[kind].set(id, body); hit = true; }
+  }
+  if (hit) changed();
+};
+addEventListener('storage', e => { if (e.key === K.key && S.loaded && normalizeKey(lsGet(K.key, null)) !== store.key) location.reload(); });
+
+/* ---------- merging two devices' edits of the same thing ---------- */
+function same(a, b) {
+  if (a === b) return true;
+  if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
+  const ka = Object.keys(a).filter(k => a[k] !== undefined), kb = Object.keys(b).filter(k => b[k] !== undefined);
+  return ka.length === kb.length && ka.every(k => same(a[k], b[k]));
+}
+// Fields that only make sense together, and lists whose entries are added one by one.
+const MERGE_GROUPS = [['done', 'doneAt', 'dropped', 'missed'], ['day', 'carriedFrom', 'keptOn'], ['urgency', 'impact', 'truce'], ['status', 'resolvedAt', 'taskId'], ['freq', 'days', 'dom', 'start']];
+const MERGE_LISTS = {comments: x => x.at, pauses: x => x.from};
+// base: the version both started from. What only one side changed is kept from that side; where both
+// changed the same thing, the later edit wins. Comments and pauses from both sides are all kept.
+function merge3(base, mine, theirs, mineLater) {
+  const out = {...theirs}, unset = v => v == null || v === false ? null : v;
+  const moved = (side, ks) => ks.some(k => !same(unset(side[k]), unset(base[k])));
+  const pick = ks => { if (moved(mine, ks) && (mineLater || !moved(theirs, ks))) for (const k of ks) { if (mine[k] === undefined) delete out[k]; else out[k] = mine[k]; } };
+  const grouped = new Set(['id', 'updatedAt', ...MERGE_GROUPS.flat(), ...Object.keys(MERGE_LISTS)]);
+  MERGE_GROUPS.forEach(pick);
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) if (!grouped.has(k)) pick([k]);
+  if (mine.ackAt && theirs.ackAt) out.ackAt = Math.min(mine.ackAt, theirs.ackAt);      // the first touch is the response
+  for (const [k, key] of Object.entries(MERGE_LISTS)) {
+    if (!mine[k] && !theirs[k]) continue;
+    const [b, m, t] = [base, mine, theirs].map(x => new Map((x[k] || []).map(e => [key(e), e])));
+    out[k] = [...new Set([...t.keys(), ...m.keys()])].filter(i => (m.has(i) && t.has(i)) || !b.has(i))       // gone on one side = undone there
+      .map(i => { const x = m.get(i), y = t.get(i); return !x || !y ? x || y : same(x, b.get(i)) ? y : same(y, b.get(i)) || mineLater ? x : y; })
+      .sort((x, y) => key(x) - key(y));
+  }
+  return out;
+}
+
+/* ---------- storage: this device first, then /api/sync when a sync key is set ---------- */
 const KEY_ALPHABET = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 function normalizeKey(raw) {
   let s = String(raw == null ? '' : raw).toUpperCase().replace(/[^0-9A-Z]/g, '');
@@ -951,16 +1141,13 @@ const joinLink = k => `${location.origin}${location.pathname}#join=${formatKey(k
 const store = {
   key: null, cursor: 0, outbox: {}, state: 'local', error: '', inflight: false, again: false,
   backoff: 0, lastOk: 0, lastActive: Date.now(), soonTimer: 0, retryTimer: 0, pollTimer: 0, dormant: false,
-  init() {
-    S.tasks = new Map(lsList('tasks').map(t => [t.id, t]));
-    S.rules = new Map(lsList('rules').map(r => [r.id, r]));
-    S.requests = new Map(lsList('requests').map(r => [r.id, r]));
-    S.settings = new Map(lsList('settings').map(x => [x.id, x]));
-    S.trash = new Map(lsList('trash').map(x => [x.id, x]));
+  async init() {
     this.key = normalizeKey(lsGet(K.key, null));
-    this.cursor = Number(lsGet(K.cursor, 0)) || 0;
-    const ob = lsGet(K.outbox, {}); this.outbox = ob && typeof ob === 'object' && !Array.isArray(ob) ? ob : {};
     this.lastOk = Number(lsGet(K.lastOk, 0)) || 0;
+    const d = await disk.load();
+    for (const [k, o] of d.rows) { const [kind, id] = splitKey(k); if (VALID[kind] && VALID[kind](o) && !S[kind].has(id)) S[kind].set(id, o); }
+    this.outbox = {...d.outbox, ...this.outbox}; this.cursor = d.cursor;
+    if (d.moved && await disk.flush()) d.moved();
     S.loaded = true;
     S.confirmed = !this.key;          // recurring tasks wait for a first sync on linked devices
     this.state = this.key ? 'syncing' : 'local';
@@ -988,33 +1175,34 @@ const store = {
     this.lastActive = Date.now();
     if (this.dormant) { this.dormant = false; this.sync(); this.poll(); }
   },
-  persist(kind) { lsSet(K[kind], [...S[kind].values()]); },
-  enqueue(kind, id, body, updatedAt) {
+  // Queue a change for the server, remembering the version it was made from (base, baseAt). Changes the
+  // app makes by itself (auto) are folded into the base, so in a merge they never count as something you did.
+  enqueue(kind, id, body, updatedAt, prev, auto) {
     if (!this.key) return;
-    this.outbox[kind + ':' + id] = {kind, id, body, deleted: !body, updatedAt};
-    lsSet(K.outbox, this.outbox);
+    const k = kind + ':' + id, e = this.outbox[k];
+    let base = e ? e.base : prev || null;
+    if (auto && body && (!e || e.base !== undefined)) { base = {...(base || {})}; for (const f of Object.keys(body)) if (!prev || !same(prev[f], body[f])) base[f] = body[f]; }
+    this.outbox[k] = {kind, id, body, deleted: !body, updatedAt, auto: !!auto && (!e || !!e.auto), base, baseAt: e ? e.baseAt : prev ? prev.updatedAt || 0 : 0, queuedAt: Date.now()};
+    disk.touchOut(k);
     clearTimeout(this.soonTimer); this.soonTimer = setTimeout(() => this.sync(), 400);
     renderSync();
   },
-  save(kind, obj) {
-    obj = {...obj, updatedAt: Math.max(Date.now(), (obj.updatedAt || 0) + 1)};
-    S[kind].set(obj.id, obj); this.persist(kind);
-    this.enqueue(kind, obj.id, obj, obj.updatedAt);
-    changed();
+  put(kind, obj, auto) {
+    const prev = S[kind].get(obj.id), was = Math.max(prev ? prev.updatedAt || 0 : 0, obj.updatedAt || 0) + 1;
+    const v = {...obj, updatedAt: auto ? was : Math.max(Date.now(), was)};
+    S[kind].set(v.id, v); disk.touch(kind, v.id);
+    this.enqueue(kind, v.id, v, v.updatedAt, prev, auto);
   },
+  save(kind, obj) { this.put(kind, obj); changed(); },
+  saveMany(kind, objs) { if (objs.length) { for (const o of objs) this.put(kind, o); changed(); } },
+  // Changes nobody made by hand: carrying over, missed habits, recurring copies. They're stamped just after
+  // the version they start from, never "now", so anything a person did on another device outranks them.
+  auto(kind, objs) { if (objs.length) { for (const o of objs) this.put(kind, o, true); changed(); } },
   remove(kind, id) {
     const prev = S[kind].get(id);
-    S[kind].delete(id); this.persist(kind);
-    this.enqueue(kind, id, null, Math.max(Date.now(), ((prev && prev.updatedAt) || 0) + 1));
+    S[kind].delete(id); disk.touch(kind, id);
+    this.enqueue(kind, id, null, Math.max(Date.now(), ((prev && prev.updatedAt) || 0) + 1), prev);
     changed();
-  },
-  saveMany(kind, objs) {   // a batch: one local write and one render
-    if (!objs.length) return;
-    for (const o of objs) {
-      const obj = {...o, updatedAt: Math.max(Date.now(), (o.updatedAt || 0) + 1)};
-      S[kind].set(obj.id, obj); this.enqueue(kind, obj.id, obj, obj.updatedAt);
-    }
-    this.persist(kind); changed();
   },
   pendingCount() { return Object.keys(this.outbox).length; },
   async sync() {
@@ -1022,32 +1210,37 @@ const store = {
     if (this.inflight) { this.again = true; return; }
     this.inflight = true; this.again = false;
     clearTimeout(this.retryTimer);
-    const sent = Object.values(this.outbox).slice(0, 400);
+    await disk.adopt();
+    const sent = Object.values(this.outbox).slice(0, 400), key = this.key;
     if (this.state !== 'synced' || sent.length) { this.state = 'syncing'; renderSync(); }
     let res = null, data = null;
+    const stop = new AbortController(), late = setTimeout(() => stop.abort(), 25000);     // a phone waking up can leave a request hanging
     try {
       res = await fetch('/api/sync', {
-        method: 'POST', cache: 'no-store',
-        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + this.key},
-        body: JSON.stringify({since: this.cursor, changes: sent}),
+        method: 'POST', cache: 'no-store', signal: stop.signal,
+        headers: {'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key},
+        body: JSON.stringify({since: this.cursor, changes: sent.map(({kind, id, body, deleted, updatedAt, baseAt}) => ({kind, id, body, deleted, updatedAt, baseAt}))}),
       });
       data = await res.json().catch(() => null);
-    } catch { return this.fail('offline'); }
+    } catch { if (key === this.key) return this.fail('offline'); } finally { clearTimeout(late); }
+    if (key !== this.key) { this.inflight = false; return this.sync(); }          // linked to another desk meanwhile
     if (!res.ok || !data) return this.fail(res.status === 401 || res.status === 403 || res.status === 410 ? 'denied' : res.status === 503 ? 'unconfigured' : 'error', data && data.error);
 
-    for (const c of sent) { const k = c.kind + ':' + c.id; if (this.outbox[k] && this.outbox[k].updatedAt === c.updatedAt) delete this.outbox[k]; }
     let touched = false;
-    for (const r of data.changes || []) {
-      const map = S[r.kind];
-      if (!map || this.outbox[r.kind + ':' + r.id]) continue;     // a newer local edit is on its way up
-      const cur = map.get(r.id);
-      if (r.deleted) { if (cur && (cur.updatedAt || 0) <= r.updatedAt) { map.delete(r.id); touched = true; } continue; }
-      const v = {...r.body, id: r.id, updatedAt: r.updatedAt};
-      if (!VALID[r.kind](v)) continue;
-      if (!cur || (cur.updatedAt || 0) < r.updatedAt) { map.set(r.id, v); touched = true; }
+    const refused = new Map((data.conflicts || []).filter(r => S[r.kind]).map(r => [r.kind + ':' + r.id, r]));
+    for (const c of sent) {
+      const k = c.kind + ':' + c.id, e = this.outbox[k];
+      if (!e || refused.has(k)) continue;
+      if (e.updatedAt === c.updatedAt) delete this.outbox[k];
+      else { e.base = c.body; e.baseAt = c.updatedAt; }           // edited again while this was on its way
+      disk.touchOut(k);
     }
-    this.cursor = data.cursor; lsSet(K.cursor, this.cursor); lsSet(K.outbox, this.outbox);
-    if (touched) for (const kind of KINDS) this.persist(kind);
+    for (const r of refused.values()) touched = this.settle(r) || touched;
+    for (const r of data.changes || []) if (S[r.kind] && !this.outbox[r.kind + ':' + r.id]) touched = this.take(r) || touched;
+    if (data.reset) {          // the server's database was replaced: hand everything here back to it
+      for (const kind of KINDS) for (const o of S[kind].values()) this.offer(kind, o);
+    }
+    if (this.cursor !== data.cursor) { this.cursor = data.cursor; disk.cursor = true; disk.soon(); }
     this.inflight = false; this.backoff = 0; this.error = ''; this.state = 'synced';
     this.lastOk = Date.now(); lsSet(K.lastOk, this.lastOk);
     const first = !S.confirmed; S.confirmed = true;
@@ -1055,6 +1248,35 @@ const store = {
     renderSync();
     if (data.hasMore || this.again || this.pendingCount()) setTimeout(() => this.sync(), 50);
   },
+  // With nothing unsent for it, the server's version of a row is the truth.
+  take(r) {
+    const map = S[r.kind], cur = map.get(r.id);
+    if (r.deleted) { if (!cur) return false; map.delete(r.id); disk.touch(r.kind, r.id); return true; }
+    const v = {...r.body, id: r.id, updatedAt: r.updatedAt};
+    if (!VALID[r.kind](v) || same(cur, v)) return false;
+    map.set(r.id, v); disk.touch(r.kind, r.id);
+    return true;
+  },
+  // The server refused a change because someone else's got there first; r is what it has now.
+  settle(r) {
+    const k = r.kind + ':' + r.id, e = this.outbox[k], mine = S[r.kind].get(r.id) || null;
+    const theirs = r.deleted ? null : {...r.body, id: r.id, updatedAt: r.updatedAt};
+    const drop = () => { delete this.outbox[k]; disk.touchOut(k); return this.take(r); };
+    if (!e || e.auto || (theirs && !VALID[r.kind](theirs))) return drop();
+    const later = e.updatedAt > r.updatedAt;
+    let v = mine;
+    if (mine && theirs) {
+      v = merge3(e.base || {}, mine, theirs, later);
+      if (r.kind === 'tasks') v = fitSnooze(v);
+      if (same({...v, updatedAt: 0}, {...theirs, updatedAt: 0})) return drop();
+    } else if (!later) return drop();                     // deleted on one side, edited on the other: the later one stands
+    const at = Math.max(e.updatedAt, r.updatedAt) + 1;
+    if (v) { v = {...v, id: r.id, updatedAt: at}; S[r.kind].set(r.id, v); disk.touch(r.kind, r.id); }
+    this.outbox[k] = {kind: r.kind, id: r.id, body: v, deleted: !v, updatedAt: at, auto: false, base: theirs, baseAt: r.updatedAt, queuedAt: Date.now()};
+    disk.touchOut(k);
+    return true;
+  },
+  offer(kind, o) { const k = kind + ':' + o.id; this.outbox[k] = {kind, id: o.id, body: o, deleted: false, updatedAt: o.updatedAt || 1}; disk.touchOut(k); },
   fail(state, msg) {
     this.inflight = false; this.state = state; this.error = msg || '';
     renderSync();
@@ -1065,16 +1287,16 @@ const store = {
   },
   link(key) {
     this.key = key; lsSet(K.key, key);
-    this.cursor = 0; lsSet(K.cursor, 0);
+    this.cursor = 0; disk.cursor = true; disk.soon();
     this.outbox = {};
-    for (const kind of KINDS) for (const o of S[kind].values()) this.outbox[kind + ':' + o.id] = {kind, id: o.id, body: o, deleted: false, updatedAt: o.updatedAt || 1};
-    lsSet(K.outbox, this.outbox);
+    for (const kind of KINDS) for (const o of S[kind].values()) this.offer(kind, o);
     S.confirmed = false; this.state = 'syncing'; this.error = ''; this.backoff = 0;
     renderSync(); this.sync();
   },
   unlink() {
     this.key = null; this.cursor = 0; this.outbox = {}; this.state = 'local'; this.error = '';
-    try { for (const k of Object.values(K)) localStorage.removeItem(k); } catch {}
+    disk.wipe();
+    try { for (const k of [...Object.values(K), 'td.guestLink']) localStorage.removeItem(k); } catch {}
     for (const kind of KINDS) S[kind] = new Map();
     S.confirmed = true;
     changed(); renderSync();
@@ -1240,6 +1462,7 @@ function dayHTML() {
   if (carried.length) body += `<section class="sec carried-sec"><h3 class="sec-h">Carried over <span class="n">${carried.length}</span><span class="hint">unfinished from earlier days, moved here automatically</span></h3>${list(carried, {carried: true})}</section>`;
   if (movedOn) body += `<p class="moved-note">${ICON.right}<span>${movedOn} unfinished task${movedOn > 1 ? 's' : ''} from this day ${movedOn > 1 ? 'were' : 'was'} carried over to today.</span><button type="button" class="link-btn" data-goto="${today}">Go to today</button></p>`;
   body += `<section class="sec"><h3 class="sec-h">${carried.length ? 'New for this day' : 'Open'} <span class="n">${fresh.length}</span></h3>${fresh.length ? list(fresh) : emptyDay(k, isToday, carried.length, done.length)}</section>`;
+  if (isToday) body += snoozedHTML();
   if (done.length) body += `<section class="sec"><h3 class="sec-h">Done <span class="n">${done.length}</span></h3>${list(done, {doneTime: true})}</section>`;
   if (dropped.length) body += `<section class="sec dropped-sec"><h3 class="sec-h">Dropped or missed <span class="n">${dropped.length}</span><span class="hint">kept for the record, not counted as done</span></h3>${list(dropped, {doneTime: true})}</section>`;
 
@@ -1249,6 +1472,14 @@ function dayHTML() {
     <div class="week" role="group" aria-label="Week">${week}</div>
   </div>
   ${body}`;
+}
+// What you've snoozed, out of the way but not out of sight.
+function snoozedHTML() {
+  const ts = all().filter(isSnoozed).sort((a, b) => a.day.localeCompare(b.day) || byPrio(a, b));
+  if (!ts.length) return '';
+  return `<details class="snoozed"${S.snoozedOpen ? ' open' : ''} data-snoozed><summary>${ICON.snooze}<span>Snoozed</span><span class="n">${ts.length}</span><span class="hint">next one back ${esc(fmtShort(ts[0].day))}</span></summary><ul>${ts.map(t => {
+    const why = (t.comments || []).filter(c => c.kind === 'snooze').pop();
+    return `<li class="p${prioOf(t)}" data-id="${esc(t.id)}"><button type="button" class="sz-main" data-act="edit"><span class="task-name">${esc(t.name)}</span><span class="task-meta">${tid(t)} · P${prioOf(t)} · back ${esc(fmtShort(t.day))}${why ? ` · ${esc(why.text)}` : ''}</span></button><button type="button" class="mini" data-act="unsnooze" aria-label="Bring ${tid(t)} back to today">Bring back</button></li>`; }).join('')}</ul></details>`;
 }
 function emptyDay(k, isToday, carried, done) {
   if (done && !carried) return emptyHTML('All clear.', `Everything for ${isToday ? 'today' : esc(fmtShort(k))} is done.`);
@@ -1788,7 +2019,7 @@ function openEdit(id) {
   S.edit = {id, u: t.urgency, i: t.impact};
   $('#editTid').textContent = tid(t);
   $('#editName').value = t.name;
-  $('#editDay').value = t.day;
+  $('#editDay').value = t.day; renderDayNote();
   $('#editNotes').value = t.notes || '';
   $('#editDone').textContent = t.missed ? 'Mark done after all' : t.done ? 'Reopen' : 'Mark done';
   $('#editSnooze').hidden = !!t.done; $('#editDrop').hidden = !!t.done;
@@ -1816,7 +2047,8 @@ function collectEdit(extra = {}) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { $('#editDay').focus(); return null; }
   const np = prio(S.edit.u, S.edit.i);
   const truce = t.truce && !t.done && np !== prioOf(t) ? truceSnapshot(np, t.truce.start) : t.truce;   // new priority, new targets; same start
-  return {...t, name, day, notes: $('#editNotes').value.trim(), urgency: S.edit.u, impact: S.edit.i, truce, ...(day !== t.day ? {carriedFrom: null} : {}), updatedAt: Date.now(), ...extra};
+  const v = {...t, name, day, notes: $('#editNotes').value.trim(), urgency: S.edit.u, impact: S.edit.i, truce, ...(day !== t.day ? {carriedFrom: null} : {}), ...extra};
+  return day !== t.day ? fitSnooze(v) : v;
 }
 editForm.addEventListener('submit', e => { e.preventDefault(); const t = collectEdit(); if (!t) return; store.save('tasks', t); dlg.close(); toast(`Saved ${tid(t)}`); });
 $('#editDone').addEventListener('click', () => {
@@ -1841,7 +2073,13 @@ $('#editSnooze').addEventListener('click', () => {
 });
 $('#editClose').addEventListener('click', () => dlg.close());
 dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
-editForm.addEventListener('click', e => { const q = e.target.closest('[data-quick]'); if (q) $('#editDay').value = addDays(todayKey(), Number(q.dataset.quick)); });
+editForm.addEventListener('click', e => { const q = e.target.closest('[data-quick]'); if (q) { $('#editDay').value = addDays(todayKey(), Number(q.dataset.quick)); renderDayNote(); } });
+$('#editDay').addEventListener('input', () => renderDayNote());
+// Moving the day is planning, not snoozing: say so, since the clock keeps running.
+function renderDayNote() {
+  const t = S.tasks.get(S.edit.id), day = $('#editDay').value;
+  $('#editDayNote').hidden = !(t && t.truce && !t.done && day > t.day && day > todayKey());
+}
 
 /* ---------- sync & backup sheet ---------- */
 const more = $('#moreDlg');
@@ -1977,11 +2215,13 @@ async function changeKey() {
   if (store.state !== 'synced' || store.pendingCount()) return toast('Wait until everything shows as synced, then try again.');
   rekeyBusy = true; renderSyncPanel();
   const newKey = newKeyValue();
+  await openLink(); const link = myGuestLink;
   try {
     await guestApi({action: 'rekey', newKey}, null, '/api/sync');
     store.key = newKey; lsSet(K.key, newKey);
     rekeyArmed = false;
     toast('New key is active. Enter it on your other devices.');
+    if (link) shareLink(link);            // lock it again with the new key
     store.sync();
   } catch (e) { toast(e.message); }
   rekeyBusy = false; renderSyncPanel();
@@ -2033,7 +2273,7 @@ $('#expCsv').addEventListener('click', () => {
   }
   saveFile(`ticket-desk-${todayKey()}.csv`, toCsv(rows), 'text/csv');
 });
-$('#expJson').addEventListener('click', () => saveFile(`ticket-desk-backup-${todayKey()}.json`, JSON.stringify({app: 'ticket-desk', version: 1, exportedAt: new Date().toISOString(), tasks: all(), recurring: [...S.rules.values()], settings: [...S.settings.values()]}, null, 2), 'application/json'));
+$('#expJson').addEventListener('click', () => saveFile(`ticket-desk-backup-${todayKey()}.json`, JSON.stringify({app: 'ticket-desk', version: 1, exportedAt: new Date().toISOString(), tasks: all(), recurring: [...S.rules.values()], settings: [...S.settings.values()].filter(x => x.id !== 'guestlink')}, null, 2), 'application/json'));
 $('#impLabel').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('#impFile').click(); } });
 $('#impFile').addEventListener('change', async e => {
   const file = e.target.files && e.target.files[0]; e.target.value = '';
@@ -2079,7 +2319,8 @@ async function guestApi(body, auth, path = '/api/guest') {
 /* inbox: guest requests arrive through sync as kind "requests" */
 // Requests stay as items after review (status "added" / "declined") so the guest can see the outcome.
 const sortedRequests = () => [...S.requests.values()].filter(r => !r.status).sort((a, b) => (a.submittedAt || 0) - (b.submittedAt || 0));
-const REQ_STATUS = {waiting: 'Waiting', added: 'Added', declined: 'Declined', reviewed: 'Reviewed'};
+const REQ_STATUS = {waiting: 'Waiting', added: 'Added', done: 'Done', closed: 'Closed', declined: 'Declined', reviewed: 'Reviewed'};
+const REQ_OPEN = x => x.id && (!x.status || x.status === 'waiting' || x.status === 'added');       // can still change
 function reqCardHTML(r, actions) {
   if (actions && S.reqEdit && S.reqEdit.id === r.id) {
     const e = S.reqEdit;
@@ -2125,18 +2366,50 @@ function renderGuestBadge() {
 /* guest link sheet */
 const guestDlg = $('#guestDlg');
 const GS = {loading: false, active: null, error: '', mode: 'submit', ttl: 60, replacing: false, busy: false};
-const myLink = () => lsGet('td.guestLink', null);
+// The link is shared with your other devices as a settings row, locked (AES-GCM) with a key made from the
+// sync key. The server never has the sync key, so what it stores can't be used to open the guest link.
+let myGuestLink = null, readLink = '';
+const myLink = () => myGuestLink || lsGet('td.guestLink', null);
+async function linkBox(syncKey) {
+  const h = await crypto.subtle.digest('SHA-256', new TextEncoder().encode('ticket-desk/guest-link/v1:' + syncKey));
+  return crypto.subtle.importKey('raw', h, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function shareLink(link) {         // null: the link was stopped
+  myGuestLink = link; lsSet('td.guestLink', link);
+  if (!link) { if (S.settings.has('guestlink')) store.remove('settings', 'guestlink'); return; }
+  try {
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = new Uint8Array(await crypto.subtle.encrypt({name: 'AES-GCM', iv}, await linkBox(store.key), new TextEncoder().encode(JSON.stringify(link))));
+    readLink = btoa(String.fromCharCode(...iv, ...ct));
+    store.save('settings', {...(S.settings.get('guestlink') || {}), id: 'guestlink', box: readLink});
+  } catch {}                             // no WebCrypto (plain http): the link stays on this device
+}
+async function openLink() {
+  const row = S.settings.get('guestlink'), sig = row ? row.box : '';
+  if (sig === readLink) return;
+  readLink = sig; myGuestLink = null;
+  if (row) try {
+    const b = Uint8Array.from(atob(row.box), c => c.charCodeAt(0));
+    const l = JSON.parse(new TextDecoder().decode(await crypto.subtle.decrypt({name: 'AES-GCM', iv: b.slice(0, 12)}, await linkBox(store.key), b.slice(12))));
+    if (l && typeof l.token === 'string') myGuestLink = l;
+  } catch {}
+  renderGuestPanel();
+}
 const guestLinkUrl = token => `${location.origin}${location.pathname}#guest=${token}`;
 async function refreshGuestStatus() {
   if (!store.key) return renderGuestPanel();
   GS.loading = !GS.active; GS.error = ''; renderGuestPanel();
-  try { const d = await guestApi({action: 'status'}); GS.active = d.active; }
+  try {
+    const d = await guestApi({action: 'status'}); GS.active = d.active;
+    const own = lsGet('td.guestLink', null);          // made here before links were shared: share it now
+    if (GS.active && own && own.expiresAt === GS.active.expiresAt && !S.settings.has('guestlink')) shareLink(own);
+  }
   catch (e) { GS.error = e.message; }
   GS.loading = false; renderGuestPanel();
 }
-function openGuests() { GS.replacing = false; $('#guestPanel').dataset.sig = ''; if (!guestDlg.open) guestDlg.showModal(); refreshGuestStatus(); if (store.key && !NS.loaded) loadNotify().then(renderGuestPanel); }
+function openGuests() { GS.replacing = false; $('#guestPanel').dataset.sig = ''; if (!guestDlg.open) guestDlg.showModal(); refreshGuestStatus(); store.sync(); if (store.key && !NS.loaded) loadNotify().then(renderGuestPanel); }
 function renderGuestPanel() {
   const p = $('#guestPanel');
+  openLink();
   const n = sortedRequests().length;
   const waiting = n ? `<p class="note">${n} request${n > 1 ? 's are' : ' is'} waiting for you at the top of today’s Day view.</p>` : '';
   let html;
@@ -2150,7 +2423,7 @@ function renderGuestPanel() {
     html = `<p class="lead"><i class="dot" data-state="sync"></i><span>Guest link is live: <b>${MODE_NAME[a.mode]}</b>. Ends in ${timeLeft(a.expiresAt)} (${esc(until)}).</span></p>
       ${known
         ? `<div class="qr-row"><div class="qr" id="gqr" role="img" aria-label="QR code for the guest link"></div><div class="qr-text"><p>${MODE_DESC[a.mode]}</p><span class="link-code" id="gLinkText">${esc(guestLinkUrl(mine.token))}</span><div class="btn-row"><button type="button" class="btn-ghost" data-g="copy">Copy link</button></div></div></div>`
-        : `<p class="note">This link was made on another device, so its code is shown there. You can still replace it or stop it here.</p>`}
+        : `<p class="note">The code for this link hasn’t reached this device. It’s on the device that made the link. You can still replace it or stop it here.</p>`}
       <p class="note muted">${a.submissions} ticket${a.submissions === 1 ? '' : 's'} sent through this link so far.</p>
       ${NS.loaded && !NS.device ? '<p class="note muted">Want an alert when a ticket arrives? Turn on notifications in Settings.</p>' : ''}
       ${waiting}
@@ -2185,14 +2458,14 @@ $('#guestPanel').addEventListener('click', async e => {
   else if (a === 'replace') { GS.replacing = true; GS.mode = GS.active ? GS.active.mode : GS.mode; renderGuestPanel(); }
   else if (a === 'cancel') { GS.replacing = false; renderGuestPanel(); }
   else if (a === 'stop') {
-    try { await guestApi({action: 'revoke'}); lsSet('td.guestLink', null); GS.active = null; toast('Guest link stopped. It no longer works.'); }
+    try { await guestApi({action: 'revoke'}); shareLink(null); GS.active = null; toast('Guest link stopped. It no longer works.'); }
     catch (err) { toast(err.message); }
     renderGuestPanel();
   } else if (a === 'create') {
     GS.busy = true; renderGuestPanel();
     try {
       const d = await guestApi({action: 'create', mode: GS.mode, ttlMinutes: GS.ttl});
-      lsSet('td.guestLink', {token: d.token, expiresAt: d.expiresAt});
+      shareLink({token: d.token, expiresAt: d.expiresAt});
       GS.active = {mode: d.mode, expiresAt: d.expiresAt, submissions: 0}; GS.replacing = false; GS.error = '';
       toast('Guest link ready. Share the code or the link.');
     } catch (err) { GS.error = err.message; }
@@ -2230,13 +2503,13 @@ function guestTick() {
   if (new Date(GUEST.expiresAt) <= Date.now()) { GUEST.state = 'expired'; return renderGuest(); }
   renderGuestPill();
   // board refresh: every minute while someone is looking, never while idle (lets the database sleep)
-  const waiting = GUEST.sent.some(x => x.id && (!x.status || x.status === 'waiting'));
+  const waiting = GUEST.sent.some(REQ_OPEN);
   if ((GUEST.mode === 'view' || waiting) && !document.hidden && Date.now() - GUEST.lastActive < 600000 && (GUEST.ticks = (GUEST.ticks || 0) + 1) % 2 === 0) guestInfo();
 }
 async function guestInfo() {
   if (!GUEST || GUEST.state === 'expired') return;
   try {
-    const ids = GUEST.sent.filter(x => x.id && (!x.status || x.status === 'waiting')).map(x => x.id).slice(-30);
+    const ids = GUEST.sent.filter(x => x.id && x.status !== 'declined' && x.status !== 'reviewed').map(x => x.id).slice(-30);      // a done one can be reopened
     const d = await guestApi({action: 'info', ids}, 'Guest ' + GUEST.token);
     let changedSent = false;
     for (const x of GUEST.sent) { const st = d.statuses && d.statuses[x.id]; if (st && st !== (x.status || 'waiting')) { x.status = st; changedSent = true; } }
@@ -2278,7 +2551,7 @@ function renderGuest() {
 function renderGuestSent() {
   const el = $('#gSent'); if (!el) return;
   const s = GUEST.sent;
-  el.innerHTML = s.length ? `<h3 class="sec-h">Sent from this device <span class="n">${s.length}</span><span class="hint">updates when the owner reviews them</span></h3><ul class="tickets">${s.slice().reverse().map(x => reqCardHTML(x, false)).join('')}</ul>` : '';
+  el.innerHTML = s.length ? `<h3 class="sec-h">Sent from this device <span class="n">${s.length}</span><span class="hint">updates when the owner adds or finishes them</span></h3><ul class="tickets">${s.slice().reverse().map(x => reqCardHTML(x, false)).join('')}</ul>` : '';
 }
 function roTicketHTML(t) {
   const p = prioOf(t), today = todayKey();
@@ -2444,20 +2717,28 @@ function commentsHTML(t) {
     `<li><span>${esc(x.text)}</span><small>${x.kind === 'snooze' && x.to ? `Snoozed to ${esc(fmtShort(x.to))} · ` : ''}${esc(fmtDateTime(x.at))}</small></li>`).join('')}</ul></details>`;
 }
 const commentText = t => (t.comments || []).map(x => `${localStamp(x.at)} ${x.kind === 'snooze' ? `snoozed to ${x.to}: ` : ''}${x.text}`).join(' | ');
-view.addEventListener('toggle', e => { const d = e.target; if (d.dataset && d.dataset.notes) d.open ? S.openNotes.add(d.dataset.notes) : S.openNotes.delete(d.dataset.notes); }, true);
+view.addEventListener('toggle', e => { const d = e.target; if (d.dataset && 'snoozed' in d.dataset) { S.snoozedOpen = d.open; return; } if (d.dataset && d.dataset.notes) d.open ? S.openNotes.add(d.dataset.notes) : S.openNotes.delete(d.dataset.notes); }, true);
 
 /* ---------- snooze ---------- */
 const STALE_DAYS = 5;
 let snoozeFor = null;
 const snoozeOptions = () => { const t = todayKey(); return [['Tomorrow', addDays(t, 1)], ['In 2 days', addDays(t, 2)], ['Next week', addDays(mondayOf(t), 7)]]; };
+// Reasons you've given before, newest first, to tap instead of type.
+function pastReasons() {
+  const m = new Map();
+  for (const t of S.tasks.values()) for (const c of t.comments || []) if (c.kind === 'snooze' && c.text && c.text.length <= 40) { const k = c.text.toLowerCase(); if (!m.has(k) || m.get(k).at < c.at) m.set(k, c); }
+  return [...m.values()].sort((a, b) => b.at - a.at).slice(0, 3).map(c => c.text);
+}
 function openSnooze(id, btn) {
-  const pop = $('#snoozePop'); snoozeFor = id;
+  const pop = $('#snoozePop'), past = pastReasons(); snoozeFor = id; snoozePicked = false;
   const tomorrow = addDays(todayKey(), 1);
   pop.innerHTML = `<label class="fl" for="snzReason">Why are you snoozing this?</label>
-    <input class="inp" id="snzReason" maxlength="200" placeholder="e.g. waiting for the invoice" autocomplete="off">
+    <input class="inp" id="snzReason" maxlength="200" placeholder="e.g. waiting for the invoice" autocomplete="off" enterkeyhint="next">
+    ${past.length ? `<div class="snz-past" role="group" aria-label="Reasons you’ve used before">${past.map(r => `<button type="button" data-reason="${esc(r)}">${esc(r)}</button>`).join('')}</div>` : ''}
     <p class="snz-err" id="snzErr" hidden>Add a short reason first.</p>
     ${snoozeOptions().map(([l, d]) => `<button type="button" role="menuitem" data-snz="${d}"><span>${l}</span><small>${esc(fmtShort(d))}</small></button>`).join('')}
-    <div class="snz-pick"><label class="sr" for="snzDay">Pick a day</label><input class="inp" type="date" id="snzDay" min="${tomorrow}" value="${addDays(todayKey(), 3)}"><button type="button" class="mini" data-snz="pick">Snooze</button></div>`;
+    <div class="snz-pick"><label class="sr" for="snzDay">Pick a day</label><input class="inp" type="date" id="snzDay" min="${tomorrow}" value="${addDays(todayKey(), 3)}"><button type="button" class="mini" data-snz="pick">Snooze</button></div>
+    <p class="snz-note">TRUCE pauses until that day.</p>`;
   pop.hidden = false;
   const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
@@ -2465,14 +2746,23 @@ function openSnooze(id, btn) {
   $('#snzReason').focus({preventScroll: true});
 }
 function closeSnooze() { $('#snoozePop').hidden = true; snoozeFor = null; }
-// Every snooze needs a reason; it's kept on the ticket as a comment.
+const undoDay = (id, t) => () => { const cur = S.tasks.get(id); if (cur) store.save('tasks', {...cur, day: t.day, carriedFrom: t.carriedFrom || null, keptOn: t.keptOn || null, ackAt: t.ackAt || null, comments: t.comments || [], pauses: t.pauses || []}); };
+// Every snooze needs a reason; it's kept on the ticket as a comment. TRUCE pauses until the day it's snoozed to.
 function snoozeTask(id, day, reason) {
   const t = S.tasks.get(id); if (!t) return;
-  const comment = {at: Date.now(), kind: 'snooze', to: day, text: reason};
-  store.save('tasks', {...t, day, carriedFrom: null, keptOn: null, ackAt: t.ackAt || (t.truce ? Date.now() : null), comments: [...(t.comments || []), comment].slice(-30)});
-  toast(`Snoozed ${tid(t)} to ${fmtShort(day)}`, () => { const cur = S.tasks.get(id); if (cur) store.save('tasks', {...cur, day: t.day, carriedFrom: t.carriedFrom || null, keptOn: t.keptOn || null, ackAt: t.ackAt || null, comments: t.comments || []}); });
+  const now = Date.now(), comment = {at: now, kind: 'snooze', to: day, text: reason};
+  store.save('tasks', {...t, day, carriedFrom: null, keptOn: null, ackAt: t.ackAt || (t.truce ? now : null), comments: [...(t.comments || []), comment].slice(-30),
+    ...(t.noTruce ? {} : {pauses: [...endSnooze(t.pauses, now), snoozePause(now, day, reason)].slice(-MAX_PAUSES)})});
+  toast(`Snoozed ${tid(t)} to ${fmtShort(day)}${t.noTruce ? '' : ', TRUCE paused'}`, undoDay(id, t));
+}
+function unsnooze(id) {
+  const t = S.tasks.get(id); if (!t || t.done) return;
+  store.save('tasks', {...t, day: todayKey(), carriedFrom: null, keptOn: null, pauses: endSnooze(t.pauses, Date.now())});
+  toast(`${tid(t)} is back on today${t.noTruce ? '' : ', TRUCE running'}`, undoDay(id, t));
 }
 $('#snoozePop').addEventListener('click', e => {
+  const past = e.target.closest('[data-reason]');
+  if (past) { $('#snzReason').value = past.dataset.reason; $('#snzErr').hidden = true; return nextSnoozeStep(); }
   const b = e.target.closest('[data-snz]'); if (!b) return;
   const reason = $('#snzReason').value.replace(/\s+/g, ' ').trim();
   if (!reason) { $('#snzErr').hidden = false; $('#snzReason').focus(); return; }
@@ -2481,8 +2771,15 @@ $('#snoozePop').addEventListener('click', e => {
   const id = snoozeFor; closeSnooze();
   snoozeTask(id, day, reason);
 });
+// Enter in the reason box never picks a day for you: it moves on to the days (or to Snooze, if you chose a date).
+let snoozePicked = false;
+function nextSnoozeStep() {
+  if (!$('#snzReason').value.trim()) { $('#snzErr').hidden = false; return; }
+  $(`#snoozePop [data-snz${snoozePicked ? '="pick"' : ''}]`).focus();
+}
+$('#snoozePop').addEventListener('input', e => { if (e.target.id === 'snzDay') snoozePicked = true; });
 $('#snoozePop').addEventListener('input', e => { if (e.target.id === 'snzReason') $('#snzErr').hidden = true; });
-$('#snoozePop').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'snzReason') { e.preventDefault(); $('#snoozePop [data-snz]').click(); } });
+$('#snoozePop').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.id === 'snzReason') { e.preventDefault(); nextSnoozeStep(); } });
 document.addEventListener('pointerdown', e => { if (!$('#snoozePop').hidden && !e.target.closest('#snoozePop,[data-act="snooze"]')) closeSnooze(); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#snoozePop').hidden) { e.preventDefault(); closeSnooze(); } });
 addEventListener('scroll', () => { const p = $('#snoozePop'); if (!p.hidden && !p.contains(document.activeElement)) closeSnooze(); }, {passive: true});   // typing (phone keyboard) can scroll
@@ -2521,6 +2818,53 @@ function checkCapture() {
   return true;
 }
 
+/* ---------- find: every ticket, open or closed ---------- */
+const findDlg = $('#findDlg'), FIND_MAX = 60;
+function markText(text, words) {          // escaped text with the matching words highlighted
+  const low = text.toLowerCase(), on = new Array(text.length).fill(false);
+  if (low.length === text.length) for (const w of words) for (let i = low.indexOf(w); i >= 0; i = low.indexOf(w, i + w.length)) on.fill(true, i, i + w.length);
+  let out = '';
+  for (let i = 0; i < text.length;) { let j = i; while (j < text.length && on[j] === on[i]) j++; const part = esc(text.slice(i, j)); out += on[i] ? `<mark>${part}</mark>` : part; i = j; }
+  return out;
+}
+function findTickets(q) {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean); if (!words.length) return {words, hits: []};
+  const hits = [];
+  for (const t of S.tasks.values()) {
+    const id = tid(t).toLowerCase(), name = t.name.toLowerCase(), extra = [t.notes || '', ...(t.comments || []).map(c => c.text || '')];
+    const hay = [id, name, ...extra.map(x => x.toLowerCase())].join('\n');
+    if (!words.every(w => hay.includes(w))) continue;
+    const exact = words.length === 1 && (id === words[0] || id === 't-' + words[0].padStart(3, '0'));
+    const inName = words.every(w => name.includes(w) || id.includes(w));
+    hits.push({t, rank: exact ? 0 : (t.done ? 2 : 1) + (inName ? 0 : 0.5), snip: inName ? '' : extra.find(x => words.some(w => x.toLowerCase().includes(w) && !name.includes(w))) || ''});
+  }
+  return {words, hits: hits.sort((a, b) => a.rank - b.rank || (a.t.done ? (b.t.doneAt || 0) - (a.t.doneAt || 0) : byPrio(a.t, b.t)))};
+}
+function snippet(text, words) {
+  const low = text.toLowerCase(), at = Math.min(...words.map(w => low.indexOf(w)).filter(i => i >= 0)), from = Math.max(0, at - 24);
+  return (from ? '…' : '') + text.slice(from, from + 120).replace(/\s+/g, ' ');
+}
+function renderFind() {
+  const q = $('#findQ').value.trim(), {words, hits} = findTickets(q);
+  if (!q) { $('#findOut').innerHTML = `<p class="note muted">Searches names, notes and comments of all ${S.tasks.size} ticket${S.tasks.size === 1 ? '' : 's'}, open or closed.</p>`; return; }
+  const where = t => t.missed ? `Missed ${fmtShort(doneKey(t))}` : t.dropped ? `Dropped ${fmtShort(doneKey(t))}` : t.done ? `Done ${t.doneAt ? fmtShort(doneKey(t)) : ''}` : isSnoozed(t) ? `Snoozed to ${fmtShort(t.day)}` : t.day > todayKey() ? `Planned for ${fmtShort(t.day)}` : 'Open';
+  $('#findOut').innerHTML = hits.length
+    ? `<ul class="find-list">${hits.slice(0, FIND_MAX).map(({t, snip}) => `<li><button type="button" class="find-row p${prioOf(t)}${t.done ? ' closed' : ''}" data-find="${esc(t.id)}"><span class="task-name">${markText(t.name, words)}</span>${snip ? `<span class="snip">${markText(snippet(snip, words), words)}</span>` : ''}<span class="task-meta">${markText(tid(t), words)} · P${prioOf(t)} · ${esc(where(t))}</span></button></li>`).join('')}</ul>${hits.length > FIND_MAX ? `<p class="note muted">${hits.length - FIND_MAX} more. Add a word to narrow it down.</p>` : ''}`
+    : `<p class="note muted">No ticket matches “${esc(q)}”. Deleted tickets are under Settings, Recently deleted.</p>`;
+}
+function openFind() { if (!findDlg.open) findDlg.showModal(); renderFind(); $('#findQ').focus(); $('#findQ').select(); }
+$('#openFind').addEventListener('click', openFind);
+$('#findQ').addEventListener('input', renderFind);
+$('#findQ').addEventListener('keydown', e => { if (e.key !== 'Enter' && e.key !== 'ArrowDown') return; e.preventDefault(); const r = $('#findOut [data-find]'); if (r) e.key === 'Enter' ? r.click() : r.focus(); });
+$('#findOut').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+  const rows = [...$('#findOut').querySelectorAll('[data-find]')], n = rows.indexOf(document.activeElement) + (e.key === 'ArrowDown' ? 1 : -1);
+  e.preventDefault(); (rows[n] || (n < 0 ? $('#findQ') : rows[rows.length - 1])).focus();
+});
+$('#findOut').addEventListener('click', e => { const r = e.target.closest('[data-find]'); if (r) { findDlg.close(); openEdit(r.dataset.find); } });
+$('#findClose').addEventListener('click', () => findDlg.close());
+findDlg.addEventListener('click', e => { if (e.target === findDlg) findDlg.close(); });
+
 /* ---------- Done: menus and chart tooltips ---------- */
 $('#exportPop').addEventListener('click', e => {
   const b = e.target.closest('[data-exp]'); if (!b) return;
@@ -2553,6 +2897,7 @@ addEventListener('scroll', () => { tt.hidden = true; }, {passive: true});
 //              finishing it). For a guest's ticket: from when they sent it to when you accepted it.
 //   resolution from when it's opened (or the start of the day it's planned for) to done.
 // Paused time doesn't count, and neither does time outside your working hours if you set any.
+// Snoozing pauses the ticket from that moment to the start of the day it's snoozed to.
 // Targets and working hours are copied onto the ticket when it opens, so later changes only
 // affect new tickets.
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
@@ -2563,7 +2908,7 @@ const TRUCE_DEFAULTS = {1: {resp: 15 * MIN, res: 4 * HOUR}, 2: {resp: HOUR, res:
 const LEARN = {window: 10, gain: 0.05, cap: 0.25, decay: 0.98};
 const PAUSE_REASONS = [['waiting', 'Waiting on someone else'], ['blocked', 'Blocked by something'], ['energy', 'Unwell or low energy'], ['away', 'Travelling or away'], ['offhours', 'Outside my working hours'], ['other', 'Other…']];
 const PAUSE_FOR = [[30 * MIN, '30 minutes'], [HOUR, '1 hour'], [2 * HOUR, '2 hours'], [4 * HOUR, '4 hours'], [DAY, '1 day'], [3 * DAY, '3 days'], [7 * DAY, '1 week']];
-const pauseLabel = p => p.reason === 'other' ? (p.note || 'Other') : ((PAUSE_REASONS.find(r => r[0] === p.reason) || [, 'Paused'])[1] + (p.note ? `: ${p.note}` : ''));
+const pauseLabel = p => p.reason === 'snooze' ? `Snoozed${p.note ? `: ${p.note}` : ''}` : p.reason === 'other' ? (p.note || 'Other') : ((PAUSE_REASONS.find(r => r[0] === p.reason) || [, 'Paused'])[1] + (p.note ? `: ${p.note}` : ''));
 const startOfDayMs = k => +parseKey(k);
 const truceStartFor = (openedAt, day) => Math.max(openedAt, startOfDayMs(day));
 
@@ -2619,12 +2964,33 @@ function truceBase(p) {
   return {resp: c && c.resp > 0 ? c.resp : d.resp, res: c && c.res > 0 ? c.res : d.res};
 }
 const pauseEnd = p => p.endedAt || p.until;
-function activeSpan(t, from, to, wh) {     // working time between two moments, minus pauses
-  let ms = workSpan(from, to, wh);
-  for (const p of t.pauses || []) ms -= workSpan(Math.max(p.from, from), Math.min(pauseEnd(p), to), wh);
+const MAX_PAUSES = 60;
+function activeSpan(t, from, to, wh) {     // working time between two moments, minus pauses (overlapping ones count once)
+  let ms = workSpan(from, to, wh), at = from;
+  for (const p of (t.pauses || []).slice().sort((a, b) => a.from - b.from)) {
+    const a = Math.max(p.from, at), b = Math.min(pauseEnd(p), to);
+    if (b > a) { ms -= workSpan(a, b, wh); at = b; }
+  }
   return Math.max(0, ms);
 }
-const activePause = (t, now = Date.now()) => (t.pauses || []).find(p => p.from <= now && now < pauseEnd(p)) || null;
+// The pause in force now; if several overlap, the one that lasts longest.
+const activePause = (t, now = Date.now()) => (t.pauses || []).filter(p => p.from <= now && now < pauseEnd(p)).sort((a, b) => pauseEnd(b) - pauseEnd(a))[0] || null;
+const snoozePause = (at, day, text) => ({from: at, until: startOfDayMs(day), reason: 'snooze', note: text});
+const endSnooze = (pauses, at) => (pauses || []).map(p => p.reason === 'snooze' && pauseEnd(p) > at ? {...p, endedAt: Math.max(p.from, at)} : p);
+// A snoozed ticket whose day was brought forward is only paused until that day.
+const fitSnooze = t => t.pauses && !t.done ? {...t, pauses: endSnooze(t.pauses, Math.max(Date.now(), startOfDayMs(t.day)))} : t;
+function withSnoozePauses(t) {             // null when there's nothing to add
+  if (t.noTruce || !t.comments) return null;
+  const sn = t.comments.filter(c => c.kind === 'snooze' && c.to), have = new Set((t.pauses || []).filter(p => p.reason === 'snooze').map(p => p.from));
+  const add = sn.map((c, i) => {
+    if (have.has(c.at)) return null;
+    const p = snoozePause(c.at, c.to, c.text), next = sn[i + 1];
+    const end = Math.min(p.until, next ? next.at : Infinity, !next && t.day < c.to ? Math.max(c.at, startOfDayMs(t.day)) : Infinity);      // snoozed again, or moved back by hand
+    return end < p.until ? {...p, endedAt: end} : p;
+  }).filter(Boolean);
+  return add.length ? {...t, pauses: [...(t.pauses || []), ...add].sort((a, b) => a.from - b.from)} : null;
+}
+const isSnoozed = t => !t.done && t.day > todayKey() && (t.noTruce ? (t.comments || []).some(c => c.kind === 'snooze' && c.to >= t.day) : (t.pauses || []).some(p => p.reason === 'snooze' && pauseEnd(p) > Date.now()));
 function truceState(t, now = Date.now()) {
   const T = t.truce; if (!T) return null;
   const wh = validHours(T.wh) ? T.wh : null, comp = completed(t);
@@ -2671,8 +3037,8 @@ function truceChip(t) {
   const st = truceState(t); if (!st || t.dropped) return '';
   if (instant(t)) return '<span class="tc paused">Logged after the fact</span>';
   if (t.done) return st.res.met ? '<span class="tc ok">Within TRUCE</span>' : `<span class="tc bad">TRUCE missed by ${durW(st.res.over, st.wh)}</span>`;
+  if (st.pause) return `<span class="tc paused">${ICON.pause}${st.pause.reason === 'snooze' ? `TRUCE paused until ${esc(fmtShort(keyOf(new Date(pauseEnd(st.pause)))))}` : `Paused until ${esc(shortWhen(pauseEnd(st.pause)))}`}</span>`;
   if (!st.started) return '';
-  if (st.pause) return `<span class="tc paused">${ICON.pause}Paused until ${esc(shortWhen(pauseEnd(st.pause)))}</span>`;
   const k = t.ackAt ? 'res' : 'resp', x = st[k], off = st.off ? ' · off the clock' : '';
   if (x.left > 0) return `<span class="tc ${st.off ? 'paused' : x.left < x.target * 0.25 ? 'warn' : 'ok'}">${k === 'resp' ? 'Respond' : 'Resolve'} in ${durW(x.left, st.wh)}${off}</span>`;
   return `<span class="tc bad">${k === 'resp' ? 'Response' : 'TRUCE'} overdue ${durW(-x.left, st.wh)}</span>`;
@@ -2685,12 +3051,13 @@ function touchTask(id) {
 function pauseTruce(id, reason, note, ms) {
   const t = S.tasks.get(id); if (!t || t.done || activePause(t)) return false;
   const now = Date.now();
-  store.save('tasks', {...t, ackAt: t.ackAt || (t.truce ? now : null), pauses: [...(t.pauses || []), {from: now, until: now + ms, reason, note}].slice(-20)});
+  store.save('tasks', {...t, ackAt: t.ackAt || (t.truce ? now : null), pauses: [...(t.pauses || []), {from: now, until: now + ms, reason, note}].slice(-MAX_PAUSES)});
   toast(`TRUCE paused until ${shortWhen(now + ms)}. It resumes by itself.`);
   return true;
 }
 function resumeTruce(id) {
   const t = S.tasks.get(id), p = t && activePause(t); if (!p) return;
+  if (p.reason === 'snooze') return unsnooze(id);
   const now = Date.now();
   store.save('tasks', {...t, pauses: t.pauses.map(x => x === p ? {...x, endedAt: now} : x)});
   toast('TRUCE resumed');
@@ -2723,7 +3090,7 @@ function renderTruceBox() {
   el.innerHTML = `<div class="tr-head"><span class="fl">TRUCE</span><small>Time to Resolve Under Current Energy${wh ? ` · clock runs ${esc(hoursText(wh))}` : ''}</small></div>
     ${line('resp', 'Response')}${line('res', 'Resolution')}
     ${t.done ? '' : pz
-      ? `<div class="tr-pause on"><span>${ICON.pause}Paused: <b>${esc(pauseLabel(pz))}</b> · resumes ${esc(shortWhen(pauseEnd(pz)))}</span><button type="button" class="mini" data-tr="resume">Resume now</button></div>`
+      ? `<div class="tr-pause on"><span>${ICON.pause}Paused: <b>${esc(pauseLabel(pz))}</b> · resumes ${esc(pz.reason === 'snooze' ? fmtShort(keyOf(new Date(pauseEnd(pz)))) : shortWhen(pauseEnd(pz)))}</span><button type="button" class="mini" data-tr="resume">${pz.reason === 'snooze' ? 'Bring back to today' : 'Resume now'}</button></div>`
       : S.edit.pausing ? pauseFormHTML() : '<div><button type="button" class="link-btn" data-tr="pause">Pause TRUCE…</button></div>'}
     ${past.length ? `<details class="tr-hist"><summary>${past.length} earlier pause${past.length > 1 ? 's' : ''} · ${dur(past.reduce((a, p) => a + Math.min(pauseEnd(p), Date.now()) - p.from, 0))} in total</summary><ul>${past.map(p => `<li>${esc(pauseLabel(p))} · ${dur(Math.min(pauseEnd(p), Date.now()) - p.from)} · ${esc(fmtDateTime(p.from))}</li>`).join('')}</ul></details>` : ''}`;
 }
@@ -2732,7 +3099,7 @@ $('#editTruce').addEventListener('click', e => {
   const id = S.edit.id, a = b.dataset.tr;
   if (a === 'pause') { S.edit.pausing = true; renderTruceBox(); $('#pzReason').focus(); return; }
   if (a === 'cancel') { S.edit.pausing = false; return renderTruceBox(); }
-  if (a === 'resume') { resumeTruce(id); return renderTruceBox(); }
+  if (a === 'resume') { resumeTruce(id); $('#editDay').value = S.tasks.get(id).day; renderDayNote(); return renderTruceBox(); }
   if (a === 'dopause') {
     const reason = $('#pzReason').value, note = $('#pzNote').value.trim().replace(/\s+/g, ' ').slice(0, 120), ms = Number($('#pzFor').value);
     if (reason === 'other' && !note) { $('#pzNote').focus(); return toast('Say briefly why you’re pausing.'); }
@@ -3037,6 +3404,7 @@ view.addEventListener('click', e => {
   if (el.dataset.act === 'edit') return openEdit(id);
   if (el.dataset.act === 'del') return deleteTask(id);
   if (el.dataset.act === 'snooze') return !$('#snoozePop').hidden && snoozeFor === id ? closeSnooze() : openSnooze(id, el);
+  if (el.dataset.act === 'unsnooze') return unsnooze(id);
   if (el.dataset.act === 'drop') return dropTask(id);
   if (el.dataset.act === 'keep') { const t = S.tasks.get(id); if (t) { store.save('tasks', {...t, keptOn: todayKey(), ackAt: t.ackAt || (t.truce ? Date.now() : null)}); toast(`Kept. You’ll be asked again in ${STALE_DAYS} days if it’s still open.`); } return; }
   if (el.dataset.nav) return el.dataset.nav === 'today' ? (S.anchor = todayKey(), render()) : shift(el.dataset.nav === 'next' ? 1 : -1);
@@ -3107,11 +3475,12 @@ view.addEventListener('pointercancel', endSwipe);
 
 /* keyboard */
 document.addEventListener('keydown', e => {
-  if (GUEST || e.metaKey || e.ctrlKey || e.altKey || dlg.open || more.open || guestDlg.open) return;
+  if (GUEST || e.metaKey || e.ctrlKey || e.altKey || dlg.open || more.open || guestDlg.open || findDlg.open) return;
   const tag = (e.target.tagName || '').toLowerCase();
   if (tag === 'input' || tag === 'textarea' || tag === 'select' || e.target.isContentEditable) return;
   const k = e.key;
-  if (k === 'n' || k === 'N' || k === '/') { e.preventDefault(); nameIn.focus(); }
+  if (k === 'n' || k === 'N') { e.preventDefault(); nameIn.focus(); }
+  else if (k === '/') { e.preventDefault(); openFind(); }
   else if (k === 'ArrowLeft') shift(-1);
   else if (k === 'ArrowRight') shift(1);
   else if (k === 't' || k === 'T') { S.anchor = todayKey(); render(); }
@@ -3126,6 +3495,24 @@ function checkDay() {
 setInterval(checkDay, 30000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) checkDay(); });
 
+/* ---------- updates: a window left open for days picks up a new version by itself ---------- */
+let pageTag = null, tagAt = 0;
+const midTask = () => document.querySelector('dialog[open]') || !$('#snoozePop').hidden || S.reqEdit || $('#toast').classList.contains('show') || nameIn.value.trim() || ($('#ruleName') && $('#ruleName').value.trim());
+async function checkVersion() {
+  if (Date.now() - tagAt < 600000) return;
+  tagAt = Date.now();
+  try {
+    const r = await fetch('/', {method: 'HEAD', cache: 'no-store'}), tag = r.ok ? r.headers.get('etag') : null;
+    if (!tag) return;
+    if (!pageTag) { pageTag = tag; return; }
+    if (tag === pageTag) return;
+    if (midTask()) { tagAt = Date.now() - 570000; setTimeout(checkVersion, 31000); return; }       // never in the middle of something
+    await disk.flush(); location.reload();
+  } catch { tagAt = 0; }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden && !GUEST) checkVersion(); });
+addEventListener('focus', () => { if (!GUEST) checkVersion(); });
+
 /* ---------- boot ---------- */
 const guestHash = /^#guest=([A-Za-z0-9_-]{32,64})$/.exec(location.hash);
 if (guestHash) {
@@ -3135,9 +3522,7 @@ if (guestHash) {
   renderAddControls();
   S.rf = newRuleForm(); renderRuleForm(); renderRules();
   render();
-  store.init();
-  checkJoinHash();
-  checkCapture();
+  store.init().then(() => { checkJoinHash(); checkCapture(); checkVersion(); });
 }
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
   addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));

@@ -4,7 +4,8 @@ create table if not exists desks (
   desk text primary key,
   rev bigint not null default 0,
   created_at timestamptz not null default now(),
-  seen_at timestamptz not null default now()
+  seen_at timestamptz not null default now(),
+  moved boolean not null default false              -- the sync key was replaced
 );
 
 create table if not exists items (
@@ -15,6 +16,7 @@ create table if not exists items (
   deleted boolean not null default false,
   updated_at bigint not null,
   rev bigint not null,
+  base_at bigint,                                   -- version the latest write was based on
   primary key (desk, kind, id)
 );
 

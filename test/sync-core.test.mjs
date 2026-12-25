@@ -88,6 +88,46 @@ test('sync against Postgres', { skip }, async t => {
     cursorA = stale.json.cursor;
   });
 
+  await t.test('a change made from an outdated version is refused, and the current row comes back', async () => {
+    const K = 'TD-VVVVV-WWWWW-XXXXX-YYYYY', from = (id, name, at, baseAt, extra) => ({ ...task(id, name, at, extra), baseAt });
+    let r = await call(K, { since: 0, changes: [from('v', 'one', 100, 0)] });
+    assert.deepEqual(r.json.conflicts, []);
+    r = await call(K, { since: 0, changes: [from('v', 'two', 200, 100)] });
+    assert.deepEqual(r.json.conflicts, []);
+    r = await call(K, { since: 0, changes: [from('v', 'two', 200, 100)] });
+    assert.deepEqual(r.json.conflicts, [], 'the same change sent again is fine');
+    r = await call(K, { since: r.json.cursor, changes: [from('v', 'late, but from version one', 900, 100), from('w', 'new', 900, 0)] });
+    assert.deepEqual(r.json.conflicts.map(c => [c.id, c.body.name, c.updatedAt]), [['v', 'two', 200]]);
+    assert.deepEqual(r.json.changes.map(c => c.id), ['w'], 'the rest of the push still counts');
+    r = await call(K, { since: 0, changes: [from('v', 'merged', 901, 200)] });
+    assert.equal(r.json.changes.find(c => c.id === 'v').body.name, 'merged');
+    // creating something that exists, or was deleted, is a conflict too
+    await call(K, { changes: [{ kind: 'tasks', id: 'w', updatedAt: 950, baseAt: 900, deleted: true }] });
+    r = await call(K, { since: 0, changes: [from('w', 'recurring copy', 999, 0)] });
+    assert.deepEqual(r.json.conflicts.map(c => [c.id, c.deleted, c.body]), [['w', true, null]]);
+    assert.equal((await call(K, { changes: [from('v', 'x', 1000, -1)] })).status, 400);
+  });
+
+  await t.test('two devices writing from the same version: exactly one gets through', async () => {
+    const K = 'TD-VVVVV-WWWWW-XXXXX-ZZZZZ';
+    await call(K, { changes: [{ ...task('r', 'start', 100), baseAt: 0 }] });
+    const out = await Promise.all(Array.from({ length: 6 }, (_, i) => call(K, { changes: [{ ...task('r', 'dev' + i, 200 + i), baseAt: 100 }] })));
+    assert.equal(out.filter(o => o.json.conflicts.length === 0).length, 1);
+  });
+
+  await t.test('an old app version can’t carry over a ticket that was snoozed elsewhere', async () => {
+    const K = 'TD-VVVVV-WWWWW-XXXXX-00000';
+    await call(K, { changes: [task('s', 'Passport', 100, { day: '2026-12-01' })] });
+    await call(K, { changes: [task('s', 'Passport', 200, { day: '2026-12-20', comments: [{ at: 200, kind: 'snooze', to: '2026-12-20', text: 'photos' }] })] });
+    const carry = await call(K, { since: 0, changes: [task('s', 'Passport', 900, { day: '2026-12-02', carriedFrom: '2026-12-01' })] });
+    assert.equal(carry.json.changes[0].body.day, '2026-12-20');
+    // but it can still move it by hand, or carry it once it knows about the snooze
+    const known = await call(K, { since: 0, changes: [task('s', 'Passport', 950, { day: '2026-12-02', carriedFrom: '2026-12-01', comments: [{ at: 200 }] })] });
+    assert.equal(known.json.changes[0].body.day, '2026-12-02');
+    await call(K, { changes: [task('odd', 'x', 1, { comments: 'not a list' }), task('odd2', 'x', 1)] });
+    assert.equal((await call(K, { changes: [task('odd', 'y', 2, { comments: 7, carriedFrom: '2026-12-01' })] })).status, 200);
+  });
+
   await t.test('deletes travel as tombstones', async () => {
     await call(KEY_A, { changes: [{ kind: 'tasks', id: 't2', updatedAt: 400, deleted: true }] });
     const r = await call(KEY_A, { since: cursorA });

@@ -11,9 +11,10 @@ A low-friction personal ticketing app. Type what needs doing, tap **Urgency** an
 - **Opened and done times:** every ticket records the exact moment it was opened (when you press Add, or accept a guest request) and when it was done, and shows how long it took.
 - **Export from Done:** *Completed tickets* (one row each, with opened/done times and hours to done) or *Daily totals & habits* (one row per day, with a 1/0 column per habit). Both are CSV and follow the current filters.
 - **Notifications:** a push notification the moment a guest sends a ticket, and a short morning summary (open today, P1/P2 counts, carried over, guest requests waiting). Optional email alerts. All free.
-- **Snooze (with a reason):** move a ticket to tomorrow, in 2 days, next week, or a day you pick. A short reason is required. It's saved on the ticket and listed under it in a collapsed *Comments* section. Snooze from the alarm-clock button, or from the ticket's sheet on any device. Tickets carried 5+ days ask once: *Still relevant? Keep · Snooze · Drop*.
+- **Snooze (with a reason):** move a ticket to tomorrow, in 2 days, next week, or a day you pick. A short reason is required (your last few are offered to tap). **TRUCE is paused from that moment until the start of that day.** The reason is saved on the ticket and listed under it in a collapsed *Comments* section. Snooze from the alarm-clock button, or from the ticket's sheet on any device. Snoozed tickets wait in a collapsed *Snoozed* list on today's Day view, where **Bring back** returns one to today and restarts its clock. Tickets carried 5+ days ask once: *Still relevant? Keep · Snooze · Drop*.
 - **Quick capture:** share text or a link from any Android app into Ticket Desk, or open `/?new=…` from an iOS Shortcut or Siri. Links you share are saved in the ticket's notes.
 - **Guest links:** share a QR code or link that lets someone send you tickets (*Drop-off*), or send tickets and see your open tickets read-only (*Drop-off + view*). You choose how long it works (1 hour to 1 week). You review every guest ticket before it goes on your list.
+- **Find** (search icon, or `/`): searches every ticket, open or closed, by name, note, comment or number.
 - **Dropped:** close a ticket without doing it. It stays in your history (Day view and a *Dropped* filter in Done) and doesn't count as done or as a miss.
 - **Habits:** switch on *This is a habit* for a recurring task. If it isn't done by the end of its day it's recorded as missed, with no carry-over and no TRUCE. Ticking a missed habit later marks it done for that day.
 - **Recurring tasks** (daily, weekdays, weekly, every 2 weeks, monthly) are added to your day automatically. If last time's copy is still open it moves forward instead of piling up.
@@ -32,9 +33,9 @@ A low-friction personal ticketing app. Type what needs doing, tap **Urgency** an
                                              └────────────────────────────────────────────┘
 ```
 
-1. **Each device saves locally first.** Tasks live in the browser's storage, so the app opens instantly and keeps working offline. Every change also goes into an *outbox*.
+1. **Each device saves locally first.** Tasks live in the browser's own database (IndexedDB, one record per ticket), so the app opens instantly and keeps working offline. Every change also goes into an *outbox*.
 2. **Sync is one request.** The device sends its outbox and the cursor it last saw, and gets back every row that changed since. It runs 0.4 s after an edit, when the app regains focus or comes back online, and every 15 s while you're using it. After 2 idle minutes it checks once a minute. After 10 idle minutes it stops completely until you touch the app, so the database can sleep. The same applies while the tab is hidden.
-3. **Conflicts:** the most recent edit to a ticket wins, judged by the editing device's clock. Deletes are kept as tombstones so they reach every device. Undoing a delete counts as a newer edit, so the ticket comes back everywhere.
+3. **Conflicts:** every change says which version of the ticket it was made from. If the ticket has changed since, the server refuses it and returns the current version, and the device merges the two and sends the result. Edits to different things are both kept, and so are comments and pauses from both devices. If both changed the same thing, the later edit wins. Things the app does by itself (carrying tickets over, recording missed habits, adding recurring tasks) never override something a person did, however late a device wakes up. Deletes are kept as tombstones so they reach every device.
 4. **Ordering:** each push takes the next revision number for that desk while holding the desk's row lock. Revisions therefore become visible in order, and a device's cursor never skips a change.
 5. **Recurring tasks** are only created after a device has completed a sync. Each occurrence has a fixed ID, so two devices can never create the same one twice.
 
@@ -57,8 +58,9 @@ Tap **Guests**, choose what guests can do and how long the link works, then shar
 | **Drop-off** | send tickets (task + urgency + impact, optional name). Nothing else. |
 | **Drop-off + view** | also see your open tickets, read-only. Notes, ticket IDs and finished work stay private. |
 
+- Guests see what happened to each ticket they sent: *Waiting*, *Added*, *Done*, *Declined*, or *Closed* if you dropped or deleted it. They don't see snoozes or reasons.
 - Guest tickets appear under **Guest requests** at the top of today's Day view on every device you've linked, with a count on the **Guests** button. **Add to today** keeps the guest's priority and notes who asked. **Decline** removes it. Both can be undone.
-- The link is a random token in the URL fragment. The server stores only its SHA-256 hash, and guests never see your sync key.
+- The link is a random token in the URL fragment. The server stores only its SHA-256 hash, and guests never see your sync key. Your linked devices all show the link and its QR code: they share it as an encrypted copy that only your sync key can open, so the database alone can't.
 - A link stops working when its time runs out (1 hour, 4 hours, 1 day or 1 week; default 1 hour), when you tap **Stop sharing now**, or when you make a **New link**. Only one link is live at a time, so nobody keeps permanent access.
 - Limits: 50 unreviewed requests per desk and 200 tickets per link. A viewing guest's board refreshes every minute while they're active, and stops when they're idle, so the database can still sleep.
 
@@ -86,7 +88,8 @@ POST /api/guest
 - **Dropped** tickets (closed without doing them) and **habits** have no TRUCE verdict.
 - Change them in **Settings → TRUCE targets**, for example `15m`, `4h`, `2d` or `1w`. They sync across devices and apply to new tickets. Each ticket keeps the targets it opened with, and changing its priority gives it the new priority's targets.
 - **Learned error factor.** Each closed miss adds 5% of the *average* overrun across that priority's last 10 misses to future targets at that priority. Each overrun counts at most one full target, so a single wild miss barely moves the average. The extra time never exceeds 25% of the base target. Each on-time close shrinks it by 2%, so it follows your current energy back down. For example, one 10-minute miss on a P1 adds 30 seconds. The factor is recalculated from ticket history on each device, so devices can't disagree.
-- **Pausing.** Open a ticket, choose **Pause TRUCE…**, pick a reason (or *Other* with a few words) and how long, from 30 minutes to 1 week. TRUCE resumes on its own when the time is up, or you can tap **Resume now**. Paused time doesn't count, and pauses are listed on the ticket and in the export.
+- **Snoozing pauses TRUCE** from that moment to the start of the day you snooze to. If you move the ticket to an earlier day, the pause ends then. Changing the *Day* by hand without a reason doesn't pause the clock.
+- **Pausing.** Open a ticket, choose **Pause TRUCE…**, pick a reason (or *Other* with a few words) and how long, from 30 minutes to 1 week. TRUCE resumes on its own when the time is up, or you can tap **Resume now**. Paused time doesn't count (overlapping pauses count once), and pauses are listed on the ticket and in the export.
 - Results show in the **Done** tab (on-time rates by priority, learned time, pause reasons), in the morning summary ("2 past TRUCE"), and in the *Completed tickets* export.
 - Open tickets from before TRUCE existed start their clocks when this version first runs.
 
@@ -198,13 +201,13 @@ lib/db.js                 Neon / node-postgres adapter
 schema.sql                tables (created automatically)
 dev-server.mjs            local server that behaves like Vercel
 test/                     server tests against real Postgres
-e2e/                      browser tests (sync, carry-over, guests, notifications, insights, TRUCE, snooze)
+e2e/                      browser tests (sync, carry-over, guests, notifications, insights, TRUCE, snooze, several devices at once, find)
 extras/claude-artifact.html   the claude.ai artifact version (syncs through claude.ai instead)
 ```
 
 ## Limits and notes
 
 - Browsers: current Safari (iOS/macOS 16.4+), Chrome, Edge and Firefox.
-- Conflicts are per ticket, not per field. If two devices edit different fields of the same ticket at the same moment, the later save wins whole.
-- A device whose clock is far off can win conflicts it shouldn't. Phones and laptops on automatic time are fine.
+- A window left open picks up a new version of the app by itself when you come back to it, but never while you're typing or have something open.
+- If two devices change the same field of a ticket, the later edit wins, so a device whose clock is far off can win when it shouldn't. Phones and laptops on automatic time are fine.
 - Each request carries at most 500 changes and returns at most 1,000. Larger syncs continue automatically.

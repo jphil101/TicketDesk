@@ -1,4 +1,5 @@
 const {chromium, devices} = require('playwright');
+const {rows, row} = require('./util.cjs');
 const assert = require('assert'), fs = require('fs');
 const BASE = process.env.E2E_BASE || 'http://localhost:3300';
 const step = s => console.log('✓', s);
@@ -9,7 +10,7 @@ const dk = (n = 0) => { const d = new Date(); d.setDate(d.getDate() + n); return
   const b = await chromium.launch(); const errs = [];
   const ctxFor = async (opts = {}) => { const c = await b.newContext({viewport: {width: 1200, height: 1000}, acceptDownloads: true, ...opts}); const p = await c.newPage();
     p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/Failed to load resource/.test(m.text())) errs.push(m.text()); }); return p; };
-  const stored = (p, name) => p.evaluate(n => JSON.parse(localStorage.getItem('td.tasks') || '[]').find(t => t.name === n), name);
+  const stored = (p, name) => row(p, t => t.name === name);
   const chip = (p, name) => p.textContent(`#view .task:has-text("${name}") .tc`);
 
   // ---------- one ticket's life, on a controlled clock ----------
