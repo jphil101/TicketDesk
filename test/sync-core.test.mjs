@@ -203,6 +203,14 @@ test('sync against Postgres', { skip }, async t => {
     assert.equal((await call(NEW, { changes: [task('k2', 'After', 20)] })).status, 200);
   });
 
+  await t.test('looking a key up never opens a desk', async () => {
+    const TYPO = 'TD-7K3QX-7K3QX-7K3QX-7K3QY', look = (k, env) => call(k, { action: 'check' }, env), n = async () => (await query('select count(*)::int as n from desks', []))[0].n;
+    const before = await n(), miss = await look(TYPO);
+    assert.equal(miss.status, 404); assert.equal(miss.json.code, 'no_desk'); assert.equal(await n(), before);
+    assert.equal((await look(TYPO, { ALLOW_NEW_DESKS: 'false' })).status, 404);
+    assert.equal((await look(KEY_A)).status, 200); assert.equal((await look('TD-AAAAA-BBBBB-CCCCC-DDDDD')).status, 410); assert.equal((await look('nope')).status, 401);
+  });
+
   await t.test('the key itself is never stored', async () => {
     const rows = await query('select desk from desks', []);
     assert.ok(rows.every(r => !r.desk.includes('7K3QX')));

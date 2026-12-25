@@ -5,7 +5,7 @@ import http from 'node:http';
 import crypto from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { handleSync } from '../lib/sync-core.js';
+import { handleSync, handleRekey } from '../lib/sync-core.js';
 import { handleGuest } from '../lib/guest-core.js';
 import { handleNotify, handleDigest, DIGEST_UTC, localDay, workSpan, pastTruce, tzOffsetMs } from '../lib/notify-core.js';
 
@@ -167,6 +167,34 @@ test('notifications', { skip }, async t => {
     got.length = 0;
     await handleDigest({ query, env });
     assert.deepEqual(got.map(g => g.id), ['laptop'], 'phone opted out of the summary');
+  });
+
+  await t.test('daily summary: what will be on today’s list, before the app has been opened', async () => {
+    const auth = 'Bearer TD-MMMMM-NNNNN-PPPPP-QQQQQ', now = new Date('2026-12-25T02:00:00Z'), day = '2026-12-25';
+    const put = (kind, id, body) => ({ kind, id, updatedAt: 1, body: { id, urgency: 2, impact: 2, ...body } }), daily = { freq: 'daily', days: [], start: '2026-12-01', lastGen: '2026-12-24' };
+    await handleSync({ query, auth, body: { changes: [
+      put('rules', 'gym', { ...daily, name: 'Gym', habit: true }), put('rules', 'standup', { ...daily, name: 'Standup', urgency: 3 }), put('rules', 'off', { ...daily, name: 'Paused one', paused: true }), put('rules', 'odd', { name: 7 }),
+      put('tasks', 'g24', { name: 'Gym', ruleId: 'gym', day: '2026-12-24', done: false, noTruce: true }),
+      put('tasks', 'later', { name: 'Tax return', urgency: 3, impact: 3, day: '2027-01-09', done: false }), put('tasks', 'now', { name: 'Post parcel', day, done: false }),
+    ] } });
+    await handleNotify({ query, auth, env, body: { action: 'email', address: 'me@example.com', tz: 'UTC' } });
+    mails.length = 0; await handleDigest({ query, env, now });
+    const m = mails.find(x => x.to[0] === 'me@example.com');
+    assert.match(m.subject, /: 3 open today \(1 P2\)$/, m.subject);
+    assert.match(m.text, /Gym/); assert.match(m.text, /P2 {2}Standup/); assert.doesNotMatch(m.text, /Tax return|Paused one|carried/);
+    await query('delete from desk_settings where email = $1', ['me@example.com']);
+  });
+
+  await t.test('changing the sync key turns notifications off everywhere but on the device that did it', async () => {
+    const fresh = () => 'TD-' + Array.from({ length: 4 }, () => crypto.randomBytes(5).reduce((s, b) => s + '0123456789ABCDEFGHJKMNPQRSTVWXYZ'[b % 32], '')).join('-');          // a replaced key stays replaced, so new ones each run
+    const K1 = fresh(), K2 = fresh(), mine = device('mine'), other = device('other'), as = (k, body) => handleNotify({ query, env, auth: 'Bearer ' + k, body });
+    for (const s of [mine, other]) assert.equal((await as(K1, { action: 'subscribe', subscription: s, tz: 'UTC' })).status, 200);
+    assert.equal((await handleRekey({ query, env, auth: 'Bearer ' + K1, body: { action: 'rekey', newKey: K2, endpoint: mine.endpoint } })).status, 200);
+    assert.ok((await as(K2, { action: 'status', endpoint: mine.endpoint })).json.device); assert.equal((await as(K2, { action: 'status', endpoint: other.endpoint })).json.device, null);
+    const link = await handleGuest({ query, env, auth: 'Bearer ' + K2, body: { action: 'create', mode: 'submit', ttlMinutes: 60 } });
+    got.length = 0; await handleGuest({ query, env, auth: 'Guest ' + link.json.token, body: { action: 'submit', name: 'Private', urgency: 2, impact: 2 } });
+    assert.deepEqual(got.map(g => g.id), ['mine']);
+    await query('delete from push_subs where endpoint = $1', [mine.endpoint]);
   });
 
   await t.test('CRON_SECRET is enforced when set', async () => {

@@ -25,7 +25,7 @@ const key = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())
   await A.check('#whOn');
   assert.deepEqual(await A.$$eval('#whDays [aria-pressed="true"]', e => e.map(x => x.dataset.wd)), ['1', '2', '3', '4', '5']);
   await A.fill('#whFrom', '18:00'); await A.click('#truceForm button[type="submit"]');
-  assert.match(await A.textContent('#toast'), /start time before the end time/);
+  assert.match(await A.textContent('#toast'), /end later the same day/);
   await A.fill('#whFrom', '09:00'); await A.fill('#whTo', '18:00');
   await A.screenshot({path: 'hours-settings.png'});
   await A.click('#truceForm button[type="submit"]'); await A.waitForTimeout(200);

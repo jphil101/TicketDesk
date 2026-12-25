@@ -28,7 +28,7 @@ const newKey = () => Array.from({length: 20}, () => '0123456789ABCDEFGHJKMNPQRST
       T('old', 2, 'Snoozed before the update', {createdAt: now - 3 * DAY, day: dk(6), ackAt: now - 2 * DAY, truce: truce(now - 3 * DAY), comments: [{at: now - 2 * DAY, kind: 'snooze', to: dk(6), text: 'parts on order'}]}),
       T('gone', 3, 'Finished after a snooze', {createdAt: now - 6 * DAY, day: dk(-1), ackAt: now - 5.5 * DAY, truce: truce(now - 6 * DAY), done: true, doneAt: mid(-1) + 2 * HOUR, comments: [{at: now - 5.5 * DAY, kind: 'snooze', to: dk(-1), text: 'on holiday'}]})]);
     let t = await byId(p, 'old');
-    assert.deepEqual([t.pauses.length, t.pauses[0].from, t.pauses[0].until], [1, now - 2 * DAY, mid(6)], 'tickets snoozed earlier get their pause');
+    assert.deepEqual([t.pauses.length, t.pauses[0].from, t.pauses[0].until], [1, now - 2 * DAY, mid(6) + 9 * HOUR], 'tickets snoozed earlier get their pause');
     await p.click('#tab-done'); assert.match(await p.textContent('#doneResults'), /Within TRUCE/); await p.click('#tab-day');
     step('tickets snoozed before this update are paused too, and finished ones are no longer counted as missed');
 
@@ -37,16 +37,16 @@ const newKey = () => Array.from({length: 20}, () => '0123456789ABCDEFGHJKMNPQRST
     await p.click('[data-quick="0"]'); assert.ok(!(await p.isVisible('#editDayNote')));
     await p.click('#editSnooze'); await p.fill('#snzReason', 'waiting for Sam'); await p.fill('#snzDay', dk(5)); await p.click('[data-snz="pick"]'); await p.waitForTimeout(200);
     assert.match(await p.textContent('#toast'), /TRUCE paused/);
-    t = await byId(p, 'a'); assert.equal(t.pauses[0].until, mid(5)); assert.equal(await p.locator(li('Fix the gate')).count(), 0);
+    t = await byId(p, 'a'); assert.equal(t.pauses[0].until, mid(5) + 9 * HOUR); assert.equal(await p.locator(li('Fix the gate')).count(), 0);
     assert.match(await p.textContent('.snoozed summary'), /Snoozed\s*2/);
     await p.click('.snoozed summary'); assert.match(await p.textContent('.snoozed li[data-id="a"]'), /waiting for Sam/);
     await p.click('.snoozed li[data-id="a"] [data-act="edit"]');
     assert.match(await p.textContent('#editTruce'), /Paused: Snoozed: waiting for Sam/); assert.match(await p.textContent('#editTruce'), /Resolution.*Paused/s);
     await p.fill('#editDay', dk(2)); await p.click('#editForm button[type="submit"]'); await p.waitForTimeout(150);
-    t = await byId(p, 'a'); assert.equal(t.pauses[0].endedAt, mid(2), 'brought forward by hand: paused only until the new day');
+    t = await byId(p, 'a'); assert.equal(t.pauses[0].endedAt, mid(2) + 9 * HOUR, 'brought forward by hand: paused only until the new day');
     await p.click('.snoozed li[data-id="a"] [data-act="unsnooze"]'); await p.waitForTimeout(200);
     t = await byId(p, 'a'); assert.equal(t.day, dk(0)); assert.ok(t.pauses[0].endedAt <= Date.now()); assert.match(await p.textContent(`${li('Fix the gate')} .tc`), /Resolve in/);
-    await p.click('#toast button'); await p.waitForTimeout(150); t = await byId(p, 'a'); assert.equal(t.day, dk(2)); assert.equal(t.pauses[0].endedAt, mid(2));
+    await p.click('#toast button'); await p.waitForTimeout(150); t = await byId(p, 'a'); assert.equal(t.day, dk(2)); assert.equal(t.pauses[0].endedAt, mid(2) + 9 * HOUR);
     step('snoozing pauses TRUCE until that day; moving it forward or bringing it back restarts the clock; undo works');
 
     // snoozing twice and a manual pause underneath: no time is taken off twice

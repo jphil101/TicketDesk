@@ -95,7 +95,7 @@ const step = s => console.log('✓', s);
 
   const X = await page('X');
   await X.goto(BASE + '/#join=' + key1); await X.click('[data-sync="join-yes"]'); await X.waitForTimeout(1200);
-  assert.equal(await X.textContent('#syncText'), 'Key rejected'); assert.equal((await names(X)).length, 0);
+  assert.match(await X.textContent('.link-err'), /replaced with a new one/); assert.equal(await X.textContent('#syncText'), 'This device'); assert.equal((await names(X)).length, 0);
   step('the old key no longer opens the desk');
 
   console.log('errors:', errs.length ? errs : 'none');

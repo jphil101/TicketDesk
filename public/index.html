@@ -584,6 +584,7 @@ select.inp{appearance:auto}
 .pop .fl{margin:4px 6px 6px}
 .pop #snzReason{width:auto;margin:0 4px 6px;font-size:16px;padding:9px 10px}
 .snz-err{margin:-2px 8px 6px;font-size:12.5px;color:var(--danger)}
+.link-err{margin:8px 0;font-size:13.5px;line-height:1.45;color:var(--danger)}
 .snz-pick{display:flex;gap:6px;align-items:center;padding:6px 4px 2px;border-top:1px solid var(--line);margin-top:4px}
 .snz-pick .inp{flex:1;min-width:0;padding:7px 9px;font-size:15px}
 .pop{width:min(300px,calc(100vw - 16px))}
@@ -830,6 +831,7 @@ const prioOf = t => prio(t.urgency, t.impact);
 // It counts as done, but not towards TRUCE, the learned factor or time-to-done.
 const instant = t => !!(t.done && t.doneAt && !t.dropped && t.createdAt && t.doneAt - t.createdAt < 60000);
 const completed = t => !!(t.done && t.doneAt && !t.dropped);      // finished; dropped and missed tickets are closed but don't count
+const isDropped = t => !!(t.dropped && !t.missed && t.doneAt);
 const tidN = n => 'T-' + String(n || 0).padStart(3, '0');
 const tid = t => tidN(t.seq);
 const VIEWS = ['day', 'fortnight', 'month', 'done'];
@@ -881,7 +883,7 @@ const greeting = () => { const h = new Date().getHours(); return h < 5 ? 'Workin
 const S = {
   tasks: new Map(), rules: new Map(), requests: new Map(), settings: new Map(), trash: new Map(),
   view: 'day', anchor: todayKey(), today: todayKey(),
-  loaded: false, confirmed: false,
+  loaded: false, confirmed: false, alone: false,      // confirmed: a sync got through; alone: it couldn't, carry on without
   add: {u: 2, i: 2}, edit: {id: null, u: 2, i: 2}, gForm: {u: 2, i: 2}, openNotes: new Set(),
   rf: null,
   doneF: {q: '', range: '30', prios: new Set(), dropped: false},
@@ -897,24 +899,32 @@ const validTrash = x => x && typeof x.id === 'string' && x.deletedAt > 0 && vali
 const VALID = {tasks: validTask, rules: validRule, requests: validRequest, settings: validSetting, trash: validTrash};
 const KINDS = Object.keys(VALID);
 
-/* ---------- recurrence ---------- */
+/* ---------- recurrence (lib/recur-core.js follows the same rules for the morning summary) ---------- */
+// A new schedule counts from the day it's set: r.was keeps the earlier ones ({until, freq, days, dom, start}) for
+// the days before, and r.off the days it was paused ({from, to}, `to` not included). Neither turns into misses.
+const schedOn = (r, k) => (r.was || []).find(s => k < s.until) || r;
+const firstStart = r => (r.was || []).reduce((a, s) => s.start < a ? s.start : a, r.start);
+const offSpans = r => { const a = r.off || []; return r.paused && !a.some(x => !x.to) ? [...a, {from: keyOf(new Date(r.updatedAt || Date.now()))}] : a; };      // paused before this was recorded
+const isOff = (r, k) => offSpans(r).some(x => k >= x.from && (!x.to || k < x.to));
 function isDue(r, k) {
-  if (k < r.start) return false;
+  const s = schedOn(r, k);
+  if (k < s.start) return false;
   const dow = isoDow(k);
-  switch (r.freq) {
+  switch (s.freq) {
     case 'daily': return true;
     case 'weekdays': return dow <= 5;
-    case 'weekly': return (r.days || []).includes(dow);
-    case 'biweekly': return (r.days || []).includes(dow) && (diffDays(mondayOf(r.start), mondayOf(k)) / 7) % 2 === 0;
-    case 'monthly': { const d = parseKey(k), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return d.getDate() === Math.min(r.dom || 1, last); }
+    case 'weekly': return (s.days || []).includes(dow);
+    case 'biweekly': return (s.days || []).includes(dow) && (diffDays(mondayOf(s.start), mondayOf(k)) / 7) % 2 === 0;
+    case 'monthly': { const d = parseKey(k), last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); return d.getDate() === Math.min(s.dom || 1, last); }
   }
   return false;
 }
 function latestDue(r, today) {
+  const first = firstStart(r);
   for (let n = 0; n <= 62; n++) {
     const k = addDays(today, -n);
-    if ((r.lastGen && k <= r.lastGen) || k < r.start) return null;
-    if (isDue(r, k)) return k;
+    if ((r.lastGen && k <= r.lastGen) || k < first) return null;
+    if (isDue(r, k) && !isOff(r, k)) return k;
   }
   return null;
 }
@@ -940,13 +950,13 @@ function freqText(r) {
 let genTimer = 0;
 function scheduleGen() { clearTimeout(genTimer); genTimer = setTimeout(generate, 250); }
 function generate() {
-  if (!S.loaded || !S.confirmed) return;
+  if (!S.loaded || !(S.confirmed || S.alone)) return;
   if (store.inflight) return scheduleGen();        // hear from the other devices first
   const today = todayKey();
-  // Habits don't carry over: yesterday's unfinished copy is recorded as missed.
-  const habits = new Set([...S.rules.values()].filter(r => r.habit).map(r => r.id));
+  // Habits don't carry over: yesterday's unfinished copy is recorded as missed (just closed if the habit was paused).
+  const habits = new Map([...S.rules.values()].filter(r => r.habit).map(r => [r.id, r]));
   const missed = [...S.tasks.values()].filter(t => !t.done && t.ruleId && habits.has(t.ruleId) && t.day < today);
-  if (missed.length) { store.auto('tasks', missed.map(t => ({...t, done: true, dropped: true, missed: true, doneAt: +parseKey(addDays(t.day, 1)) - 1000, carriedFrom: null}))); return; }
+  if (missed.length) { store.auto('tasks', missed.map(t => ({...t, done: true, dropped: true, missed: !isOff(habits.get(t.ruleId), t.day), doneAt: +parseKey(addDays(t.day, 1)) - 1000, carriedFrom: null}))); return; }
   // Carry over: unfinished tasks from earlier days move to today and remember the day they came from.
   const stale = [...S.tasks.values()].filter(t => !t.done && t.day < today);
   if (stale.length) { store.auto('tasks', stale.map(t => ({...t, day: today, carriedFrom: t.carriedFrom || t.day}))); return; }
@@ -956,7 +966,11 @@ function generate() {
   // Snoozes from before snoozing paused TRUCE get their pause now, finished tickets included.
   const unpaused = [...S.tasks.values()].map(withSnoozePauses).filter(Boolean);
   if (unpaused.length) return store.auto('tasks', unpaused);
-  for (const x of [...S.trash.values()]) if (Date.now() - x.deletedAt > TRASH_DAYS * 864e5) store.remove('trash', x.id);
+  const early = [...S.tasks.values()].map(withMorning).filter(Boolean);
+  if (early.length) return store.auto('tasks', early);
+  if (!store.key || store.state === 'synced') { const clash = clashingNumbers(); if (clash.length) return store.auto('tasks', clash); }
+  // Out of the bin after 30 days, or when the ticket is live again (edited on another device after it was deleted here).
+  for (const x of [...S.trash.values()]) if (S.tasks.has(x.id) || Date.now() - x.deletedAt > TRASH_DAYS * 864e5) store.remove('trash', x.id);
   // Reviewed guest requests are kept 30 days so guests can see the outcome, then removed.
   for (const r of [...S.requests.values()]) if (r.status && r.resolvedAt && Date.now() - r.resolvedAt > 30 * 864e5) store.remove('requests', r.id);
   for (const r of S.rules.values()) {
@@ -967,14 +981,14 @@ function generate() {
     store.auto('rules', [{...r, lastGen: due}]);
     if (open.length && !r.habit) {
       if (open[0].day < due) store.auto('tasks', [{...open[0], day: due}]);
-    } else {
+    } else if (!open.some(t => t.day === due)) {          // a habit snoozed to this day is this day's copy
       const id = 'r' + r.id + '-' + due.replace(/-/g, '');
       if (!S.tasks.has(id)) {
         const now = Date.now();
         // a habit gets a fresh copy each due day and no TRUCE clock. Stamped with the start of its day, so
         // if another device already made, finished or deleted this copy, that version stands.
         store.auto('tasks', [{id, ruleId: r.id, seq: nextSeq(), name: r.name, urgency: r.urgency, impact: r.impact, day: due, done: false, doneAt: null, notes: '', createdAt: now, updatedAt: startOfDayMs(due),
-          ...(r.habit ? {noTruce: true} : {truce: truceSnapshot(prio(r.urgency, r.impact), truceStartFor(now, due))})}]);
+          ...(r.habit ? {noTruce: true} : {truce: truceSnapshot(prio(r.urgency, r.impact), truceStartFor(now, due, true))})}]);
       }
     }
   }
@@ -1103,7 +1117,7 @@ function same(a, b) {
   return ka.length === kb.length && ka.every(k => same(a[k], b[k]));
 }
 // Fields that only make sense together, and lists whose entries are added one by one.
-const MERGE_GROUPS = [['done', 'doneAt', 'dropped', 'missed'], ['day', 'carriedFrom', 'keptOn'], ['urgency', 'impact', 'truce'], ['status', 'resolvedAt', 'taskId'], ['freq', 'days', 'dom', 'start']];
+const MERGE_GROUPS = [['done', 'doneAt', 'dropped', 'missed'], ['day', 'carriedFrom', 'keptOn'], ['urgency', 'impact', 'truce'], ['status', 'resolvedAt', 'taskId'], ['freq', 'days', 'dom', 'start', 'was'], ['paused', 'off']];
 const MERGE_LISTS = {comments: x => x.at, pauses: x => x.from};
 // base: the version both started from. What only one side changed is kept from that side; where both
 // changed the same thing, the later edit wins. Comments and pauses from both sides are all kept.
@@ -1281,6 +1295,9 @@ const store = {
   fail(state, msg) {
     this.inflight = false; this.state = state; this.error = msg || '';
     renderSync();
+    // No answer from the server: put today's list together from what's here. These changes give way to anything
+    // done on another device, so catching up later sorts it out.
+    if (state !== 'denied' && !S.confirmed && !S.alone) { S.alone = true; scheduleGen(); }
     if (state === 'offline' || state === 'error') {
       this.backoff = Math.min(60000, this.backoff ? this.backoff * 2 : 3000);
       this.retryTimer = setTimeout(() => this.sync(), this.backoff);
@@ -1291,7 +1308,7 @@ const store = {
     this.cursor = 0; disk.cursor = true; disk.soon();
     this.outbox = {};
     for (const kind of KINDS) for (const o of S[kind].values()) this.offer(kind, o);
-    S.confirmed = false; this.state = 'syncing'; this.error = ''; this.backoff = 0;
+    S.confirmed = S.alone = false; this.state = 'syncing'; this.error = ''; this.backoff = 0;
     renderSync(); this.sync();
   },
   unlink() {
@@ -1306,7 +1323,15 @@ const store = {
 
 /* ---------- task actions ---------- */
 const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const nextSeq = () => { let m = 0; for (const t of S.tasks.values()) m = Math.max(m, t.seq || 0); return m + 1; };
+// Deleted tickets keep their number while they can still be restored.
+const nextSeq = () => { let m = 0; for (const t of S.tasks.values()) m = Math.max(m, t.seq || 0); for (const x of S.trash.values()) m = Math.max(m, x.task.seq || 0); return m + 1; };
+// Two devices can hand out the same number while apart. The ticket opened first keeps it, later ones get the next free one.
+function clashingNumbers() {
+  const n = [...S.tasks.values()].filter(t => t.seq > 0), seen = new Set(n.map(t => t.seq));
+  if (seen.size === n.length) return [];
+  seen.clear(); let next = nextSeq();
+  return n.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0) || (a.id < b.id ? -1 : 1)).filter(t => seen.has(t.seq) || !seen.add(t.seq)).map(t => ({...t, seq: next++}));
+}
 function addTask(name, u, i, day, notes = '') {
   const now = Date.now();
   const t = {id: 't' + newId(), seq: nextSeq(), name, urgency: u, impact: i, day, done: false, doneAt: null, notes, createdAt: now, updatedAt: now};
@@ -1323,11 +1348,21 @@ function toggleDone(id) {
   }
   const done = !t.done, rect = done ? checkRect(id) : null;
   if (done) S.fresh = {id, kind: 'done', at: Date.now()};
-  store.save('tasks', {...t, done, dropped: false, doneAt: done ? Date.now() : null, updatedAt: Date.now()});
+  store.save('tasks', done ? {...t, done, dropped: false, doneAt: Date.now()} : backToDesk(t, t.doneAt));
   S.lastFanfare = false;
-  toast(done ? celebrateClose(S.tasks.get(id), rect) : `Reopened ${tid(t)}`, () => { const cur = S.tasks.get(id); if (cur) store.save('tasks', {...cur, done: t.done, dropped: !!t.dropped, doneAt: t.doneAt, updatedAt: Date.now()}); });
+  toast(done ? celebrateClose(S.tasks.get(id), rect) : `Reopened ${tid(t)}`, undoClose(t));
   celebrateToast();
 }
+// An open ticket again after it was closed or deleted. The time away doesn't count towards TRUCE, finishing it
+// was a response, and it goes on today's list instead of counting as carried over all that time.
+function backToDesk(t, since) {
+  const now = Date.now(), today = todayKey(), r = t.ruleId && S.rules.get(t.ruleId), v = {...t, done: false, dropped: false, doneAt: null};
+  if (t.truce && since && now - since >= MIN) v.pauses = [...(t.pauses || []), {from: since, until: now, endedAt: now, reason: 'closed'}].slice(-MAX_PAUSES);
+  if (t.truce && t.done && !t.ackAt) v.ackAt = t.doneAt;
+  if (t.day < today && !(r && r.habit)) Object.assign(v, {day: today, carriedFrom: null, keptOn: null});
+  return v;
+}
+const undoClose = t => () => { const cur = S.tasks.get(t.id); if (cur) store.save('tasks', {...cur, done: !!t.done, dropped: !!t.dropped, doneAt: t.doneAt || null, ...(t.done ? {day: t.day, carriedFrom: t.carriedFrom || null, keptOn: t.keptOn || null, ackAt: t.ackAt || null, pauses: t.pauses || []} : {})}); };
 // Dropped: closed without being done. It stays in your history and doesn't count as done or as a miss.
 function dropTask(id) {
   const t = S.tasks.get(id); if (!t || t.done) return;
@@ -1343,7 +1378,8 @@ function deleteTask(id) {
 const TRASH_DAYS = 30;
 function restoreTask(id) {
   const x = S.trash.get(id); if (!x) return;
-  store.save('tasks', x.task); store.remove('trash', id);
+  if (!S.tasks.has(id)) store.save('tasks', x.task.done ? x.task : backToDesk(x.task, x.deletedAt));      // edited on another device since: that version stays
+  store.remove('trash', id);
 }
 function renderTrashPanel() {
   const el = $('#trashPanel'); if (!el) return;
@@ -1355,16 +1391,24 @@ function renderTrashPanel() {
 
 /* ---------- toast ---------- */
 let toastTimer = 0;
-function toast(msg, undo) {
-  const el = $('#toast');
+function toast(msg, undo, label = 'Undo') {
+  const el = $('#toast'), host = document.querySelector('dialog[open]') || document.body;
+  if (el.parentNode !== host) host.appendChild(el);          // an open sheet covers the page, so show it inside the sheet
   el.classList.remove('celebrate');
-  el.innerHTML = `<span>${esc(msg)}</span>` + (undo ? '<button type="button">Undo</button>' : '');
+  el.innerHTML = `<span>${esc(msg)}</span>` + (undo ? `<button type="button">${esc(label)}</button>` : '');
   if (undo) el.querySelector('button').onclick = () => { undo(); hideToast(); };
   el.classList.add('show');
   clearTimeout(toastTimer);
   toastTimer = setTimeout(hideToast, undo ? 6000 : 4000);
 }
 function hideToast() { $('#toast').classList.remove('show'); }
+document.querySelectorAll('dialog').forEach(d => d.addEventListener('close', () => { const el = $('#toast'); if (el.parentNode === d) document.body.appendChild(el); }));
+// A press on the dimmed area around a sheet closes it; dragging a text selection out there doesn't.
+function onBackdrop(d, close) {
+  let down = false;
+  d.addEventListener('pointerdown', e => { down = e.target === d; });
+  d.addEventListener('click', e => { if (e.target === d && down) close(); down = false; });
+}
 
 /* ---------- shared markup ---------- */
 function segHTML(name, legend, val, scope) {
@@ -1489,8 +1533,9 @@ function emptyDay(k, isToday, carried, done) {
   if (done && !carried) return emptyHTML('All clear.', `Everything for ${isToday ? 'today' : esc(fmtShort(k))} is done.`);
   if (carried) return `<p class="note muted">Nothing new for today yet.</p>`;
   const future = k > todayKey();
-  return emptyHTML(future ? 'Nothing planned for ' + esc(fmtShort(k)) : isToday ? 'Nothing on the desk today' : 'Nothing logged for ' + esc(fmtShort(k)),
-    `Type a task above, pick its urgency and impact, and press Add. ${future || !isToday ? 'While this day is open, new tasks are added to it.' : 'Priority is worked out for you.'}`);
+  if (k < todayKey()) return emptyHTML('Nothing logged for ' + esc(fmtShort(k)), 'Tickets you finish show up on the day you finished them. New tasks go to today.');
+  return emptyHTML(future ? 'Nothing planned for ' + esc(fmtShort(k)) : 'Nothing on the desk today',
+    `Type a task above, pick its urgency and impact, and press Add. ${future ? 'While this day is open, new tasks are added to it.' : 'Priority is worked out for you.'}`);
 }
 
 /* ---------- Fortnight view ---------- */
@@ -1555,7 +1600,7 @@ function monthHTML() {
     ? `<div class="dist" role="img" aria-label="Completed by priority: ${ps.map(p => `P${p} ${c[p]}`).join(', ')}">${ps.map(p => `<span class="p${p}" style="flex:${c[p]}" title="P${p} ${PRIO[p]}: ${c[p]}"></span>`).join('')}</div><div class="legend">${ps.map(p => `<span class="p${p}"><i class="sw" style="background:var(--pc)"></i>P${p} ${PRIO[p]} · ${c[p]}</span>`).join('')}</div>`
     : `<div class="dist-empty"></div><p class="note muted">Completed tasks this month will be broken down by priority here.</p>`;
   const sel = S.anchor, sb = dayBuckets(sel);
-  const selList = sb.open.length + sb.done.length ? list(sb.open.concat(sb.done), {doneTime: true}) : `<p class="note muted">No tasks on this day. Anything you add now goes to ${esc(fmtShort(sel))}.</p>`;
+  const selList = sb.open.length + sb.done.length ? list(sb.open.concat(sb.done), {doneTime: true}) : `<p class="note muted">No tasks on this day. Anything you add now goes to ${sel < today ? 'today' : esc(fmtShort(sel))}.</p>`;
   return `<div class="vhead"><h2 class="vtitle"><span class="eyebrow">Month</span><span class="big">${a.toLocaleDateString(undefined, {month: 'long'})} <em>${a.getFullYear()}</em></span></h2>${navHTML('This month', isCurrent)}</div>
   <div class="panel"><div class="sumline"><span><b>${doneM.length}</b>done</span><span><b>${openM}</b>still open</span><span><b>${addedM}</b>added</span></div>${dist}</div>
   <div class="cal" role="group" aria-label="Calendar">${wd}${cells}</div>
@@ -1593,7 +1638,7 @@ function renderDoneResults() {
   const matched = all().filter(t => completed(t) && match(t));
   const items = matched.filter(t => !cutoff || doneKey(t) >= cutoff).sort(byDoneDesc);
   if (f.dropped) {          // the list shows dropped tickets instead; the insights above stay about finished work
-    const dr = all().filter(t => t.dropped && !t.missed && t.doneAt && match(t) && (!cutoff || doneKey(t) >= cutoff)).sort(byDoneDesc);
+    const dr = all().filter(t => isDropped(t) && match(t) && (!cutoff || doneKey(t) >= cutoff)).sort(byDoneDesc);
     $('#doneTitle').innerHTML = `${dr.length} <em>dropped</em>`;
     renderInsights(items, matched, filtered);
     $('#doneResults').innerHTML = dr.length
@@ -1686,13 +1731,13 @@ addEventListener('resize', () => { if (S.view === 'done' && $('#insights') && he
 function habitDoneDue(r) {
   const s = new Set();
   for (const t of S.tasks.values()) if (t.ruleId === r.id && completed(t)) {
-    for (let k = doneKey(t), n = 0; n < 62 && k >= r.start; n++, k = addDays(k, -1)) if (isDue(r, k)) { s.add(k); break; }
+    for (let k = doneKey(t), n = 0, first = firstStart(r); n < 62 && k >= first; n++, k = addDays(k, -1)) if (isDue(r, k)) { s.add(k); break; }
   }
   return s;
 }
 function habitStatus(r, d, doneDue, today) {
-  if (d < r.start || d > today || !isDue(r, d)) return 'off';
-  return doneDue.has(d) ? 'done' : d === today ? 'pending' : 'missed';
+  if (d > today || !isDue(r, d)) return 'off';
+  return doneDue.has(d) ? 'done' : isOff(r, d) ? 'off' : d === today ? 'pending' : 'missed';
 }
 function habitRowHTML(r) {
   const today = todayKey(), doneDue = habitDoneDue(r), from = addDays(today, -(HABIT_DAYS - 1));
@@ -1701,12 +1746,12 @@ function habitRowHTML(r) {
   for (let n = 0; n < HABIT_DAYS; n++) {
     const d = addDays(from, n), st = habitStatus(r, d, doneDue, today);
     if (st === 'done') doneN++; else if (st === 'missed') missN++;
-    cells += `<span class="hs ${st}" data-tt="${esc(fmtShort(d))}: ${LABEL[st]}"></span>`;
+    cells += `<span class="hs ${st}" data-tt="${esc(fmtShort(d))}: ${st === 'off' && isOff(r, d) ? 'paused' : LABEL[st]}"></span>`;
   }
   let streak = 0;
-  for (let k = today, n = 0; n < 800 && k >= r.start; n++, k = addDays(k, -1)) {
+  for (let k = today, n = 0, first = firstStart(r); n < 800 && k >= first; n++, k = addDays(k, -1)) {
     if (!isDue(r, k)) continue;
-    if (doneDue.has(k)) streak++; else if (k !== today) break;
+    if (doneDue.has(k)) streak++; else if (k !== today && !isOff(r, k)) break;
   }
   const rate = doneN + missN ? Math.round(100 * doneN / (doneN + missN)) : null;
   return `<li class="habit p${prio(r.urgency, r.impact)}${r.paused ? ' paused' : ''}"><div class="h-name"><b>${esc(r.name)}</b><small>${esc(freqText(r))}${r.paused ? ' · paused' : ''}</small></div>
@@ -1774,19 +1819,19 @@ function renderInsights(items, matched, filtered) {
 /* ---------- Done: export ---------- */
 const toCsv = rows => '﻿' + rows.map(r => r.map(csvCell).join(',')).join('\r\n');
 function exportCompleted() {
-  const {cutoff, match} = doneFilter();
-  const items = all().filter(t => completed(t) && match(t) && (!cutoff || doneKey(t) >= cutoff)).sort((a, b) => a.doneAt - b.doneAt);
-  const rows = [['Ticket', 'Task', 'Priority', 'Urgency', 'Impact', 'Opened', 'Done', 'Hours to done', 'Planned day', 'Carried from', 'Repeats', 'From guest', 'Notes', 'Response target (h)', 'Responded after (h)', 'Response met', 'Resolution target (h)', 'Resolved after excl. pauses (h)', 'Resolution met', 'Paused (h)', 'Pause reasons', 'Comments']];
-  const h1 = ms => (ms / 36e5).toFixed(2);
+  const {cutoff, match} = doneFilter(), drop = S.doneF.dropped;          // whichever list is on screen
+  const items = all().filter(t => (drop ? isDropped(t) : completed(t)) && match(t) && (!cutoff || doneKey(t) >= cutoff)).sort((a, b) => a.doneAt - b.doneAt);
+  const rows = [['Ticket', 'Task', 'Priority', 'Urgency', 'Impact', 'Opened', drop ? 'Dropped' : 'Done', 'Hours to done', 'Planned day', 'Carried from', 'Repeats', 'From guest', 'Notes', 'Response target (h)', 'Responded after (h)', 'Response met', 'Resolution target (h)', 'Resolved after excl. pauses (h)', 'Resolution met', 'Paused (h)', 'Pause reasons', 'Comments']];
+  const h1 = ms => (ms / 36e5).toFixed(2), yes = x => (x.met == null ? '' : x.met ? 'yes' : 'no');
   for (const t of items) {
     const ts = instant(t) ? null : truceState(t), pz = t.pauses || [];
-    const tr = ts ? [h1(ts.resp.target), h1(ts.resp.elapsed), ts.resp.met ? 'yes' : 'no', h1(ts.res.target), h1(ts.res.elapsed), ts.res.met ? 'yes' : 'no', h1(pz.reduce((a, p) => a + Math.max(0, Math.min(pauseEnd(p), t.doneAt) - p.from), 0)), pz.map(pauseLabel).join('; ')] : ['', '', '', '', '', '', '', ''];
+    const tr = ts ? [h1(ts.resp.target), h1(ts.resp.elapsed), yes(ts.resp), h1(ts.res.target), h1(ts.res.elapsed), yes(ts.res), h1(pz.reduce((a, p) => a + Math.max(0, Math.min(pauseEnd(p), t.doneAt) - p.from), 0)), pz.map(pauseLabel).join('; ')] : ['', '', '', '', '', '', '', ''];
     const r = t.ruleId && S.rules.get(t.ruleId), ttd = timeToDone(t), p = prioOf(t);
     rows.push([tid(t), t.name, `P${p} ${PRIO[p]}`, LEVEL[t.urgency], LEVEL[t.impact], t.createdAt ? localStamp(t.createdAt) : '', localStamp(t.doneAt),
       ttd == null ? '' : (ttd / 36e5).toFixed(1), t.day, t.carriedFrom || '', r ? `${r.name} (${freqText(r)})` : t.ruleId ? 'yes' : '', t.fromGuest ? 'yes' : '', t.notes || '', ...tr, commentText(t)]);
   }
   if (!items.length) return toast('Nothing to export with these filters.');
-  saveFile(`ticket-desk-completed-${todayKey()}.csv`, toCsv(rows), 'text/csv');
+  saveFile(`ticket-desk-${drop ? 'dropped' : 'completed'}-${todayKey()}.csv`, toCsv(rows), 'text/csv');
 }
 function exportDaily() {
   const {cutoff, match} = doneFilter(), today = todayKey();
@@ -1806,7 +1851,7 @@ function exportDaily() {
 }
 function openExportMenu(btn) {
   const pop = $('#exportPop');
-  pop.innerHTML = `<button type="button" role="menuitem" data-exp="completed"><span>Completed tickets</span><small>CSV · current filters</small></button>
+  pop.innerHTML = `<button type="button" role="menuitem" data-exp="completed"><span>${S.doneF.dropped ? 'Dropped' : 'Completed'} tickets</span><small>CSV · current filters</small></button>
     <button type="button" role="menuitem" data-exp="daily"><span>Daily totals &amp; habits</span><small>CSV · one row per day</small></button>`;
   pop.hidden = false;
   const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
@@ -1872,10 +1917,18 @@ $('#ruleForm').addEventListener('submit', e => {
   if ((f.freq === 'weekly' || f.freq === 'biweekly') && !f.days.length) return toast('Pick at least one weekday.');
   const now = Date.now(), prev = f.id ? S.rules.get(f.id) : null;
   const r = {...(prev || {}), id: f.id || newId(), name, freq: f.freq, days: f.days.slice().sort(), dom: f.dom, start: f.start, urgency: f.u, impact: f.i, habit: !!f.habit, paused: prev ? !!prev.paused : false, lastGen: prev ? prev.lastGen || null : null, createdAt: prev ? prev.createdAt : now, updatedAt: now};
-  if (prev && prev.start !== r.start) r.lastGen = null;
+  const today = todayKey(), sched = x => [x.freq, (x.days || []).slice().sort().join(), x.dom || 1, x.start].join('|');
+  if (prev && sched(prev) !== sched(r)) {
+    const was = prev.was || [], last = was[was.length - 1];
+    if (firstStart(prev) < today && !(last && last.until === today)) r.was = [...was, {until: today, freq: prev.freq, days: prev.days || [], dom: prev.dom || 1, start: prev.start}].slice(-50);
+    if (prev.start !== r.start && r.lastGen && r.lastGen >= today) r.lastGen = addDays(today, -1);
+  }
   store.save('rules', r);
   if (prev) {   // keep the open copy in step with the edited name and priority
-    for (const t of S.tasks.values()) if (t.ruleId === r.id && !t.done && (t.name !== r.name || t.urgency !== r.urgency || t.impact !== r.impact)) store.save('tasks', {...t, name: r.name, urgency: r.urgency, impact: r.impact, updatedAt: now});
+    for (const t of S.tasks.values()) if (t.ruleId === r.id && !t.done && (t.name !== r.name || t.urgency !== r.urgency || t.impact !== r.impact)) {
+      const v = {...t, name: r.name, urgency: r.urgency, impact: r.impact};
+      store.save('tasks', t.truce && prioOf(v) !== prioOf(t) ? {...v, truce: retarget(v)} : v);
+    }
   }
   const nx = nextDue(r);
   toast(prev ? `Saved “${name}”` : `“${name}” repeats ${freqText(r).toLowerCase()}${nx === todayKey() ? '. Added to today.' : nx ? `. First one: ${fmtShort(nx)}.` : '.'}`);
@@ -1885,7 +1938,9 @@ $('#ruleForm').addEventListener('submit', e => {
 $('#ruleList').addEventListener('click', e => {
   const b = e.target.closest('[data-ract]'); if (!b) return;
   const id = b.closest('[data-rule]').dataset.rule, r = S.rules.get(id); if (!r) return;
-  if (b.dataset.ract === 'pause') { store.save('rules', {...r, paused: !r.paused, updatedAt: Date.now()}); toast(r.paused ? `Resumed “${r.name}”` : `Paused “${r.name}”`); scheduleGen(); }
+  if (b.dataset.ract === 'pause') {
+    const today = todayKey(), off = r.paused ? offSpans(r).map(x => x.to ? x : {...x, to: today}).filter(x => x.from < x.to) : [...offSpans(r), {from: today}];
+    store.save('rules', {...r, paused: !r.paused, off: off.slice(-100)}); toast(r.paused ? `Resumed “${r.name}”` : `Paused “${r.name}”`); scheduleGen(); }
   if (b.dataset.ract === 'edit') { S.rf = {id: r.id, name: r.name, freq: r.freq, days: (r.days || []).slice(), dom: r.dom || 1, start: r.start, u: r.urgency, i: r.impact, habit: !!r.habit}; renderRuleForm(); $('#ruleName').focus(); $('#ruleForm').scrollIntoView({block: 'nearest', behavior: 'smooth'}); }
   if (b.dataset.ract === 'del') { store.remove('rules', id); toast(`Stopped repeating “${r.name}”. Existing tickets stay.`, () => store.save('rules', r)); if (S.rf && S.rf.id === id) { S.rf = newRuleForm(); renderRuleForm(); } }
 });
@@ -1896,7 +1951,7 @@ $('#openRecur').addEventListener('click', () => { recurBox.open = true; recurBox
 /* ---------- render ---------- */
 const view = $('#view');
 let shownView = null;
-function changed() { S.hist = null; truceLearnCache = null; render(); renderRules(); renderGuestBadge(); if (guestDlg.open) renderGuestPanel(); if (more.open) { renderTrashPanel(); renderViewPanel(); if (!truceDirty) renderTrucePanel(); } scheduleGen(); }
+function changed() { S.hist = null; truceLearnCache = null; render(); if (dlg.open) refreshEdit(); renderRules(); renderGuestBadge(); if (guestDlg.open) renderGuestPanel(); if (more.open) { renderTrashPanel(); renderViewPanel(); if (!truceDirty) renderTrucePanel(); } scheduleGen(); }
 function render() {
   updateTabs(); updateAddingTo();
   $('#nextId').textContent = S.loaded ? `Next: ${tidN(nextSeq())}` : '';
@@ -1914,12 +1969,13 @@ function render() {
 function captureFocus() {
   const a = document.activeElement;
   if (!a || !view.contains(a)) return null;
+  if (a.id && a.matches('input,select,textarea')) return {sel: '#' + CSS.escape(a.id), from: a.selectionStart, to: a.selectionEnd};
   const li = a.closest('[data-id]');
   if (li && a.dataset.act) return {sel: `[data-id="${CSS.escape(li.dataset.id)}"] [data-act="${a.dataset.act}"]`};
   for (const attr of ['data-nav', 'data-goto', 'data-range', 'data-prio']) if (a.hasAttribute(attr)) return {sel: `[${attr}="${CSS.escape(a.getAttribute(attr))}"]`};
   return null;
 }
-function restoreFocus(f) { if (f) { const el = view.querySelector(f.sel); if (el) el.focus({preventScroll: true}); } }
+function restoreFocus(f) { const el = f && view.querySelector(f.sel); if (!el || el === document.activeElement) return; el.focus({preventScroll: true}); if (f.from != null) el.setSelectionRange(f.from, f.to); }
 function updateTabs() { document.querySelectorAll('.tab').forEach(b => b.dataset.view === S.view ? b.setAttribute('aria-current', 'page') : b.removeAttribute('aria-current')); }
 /* ---------- composer ---------- */
 const nameIn = $('#taskName'), sug = $('#suggest');
@@ -1946,19 +2002,21 @@ function bindControls(container) {
   });
 }
 bindControls($('#addControls')); bindControls($('#editControls')); bindControls($('#ruleForm'));
-const dayForNew = () => (S.view === 'day' || S.view === 'month') ? S.anchor : todayKey();
+const lookingBack = () => (S.view === 'day' || S.view === 'month') && S.anchor < todayKey();
+const dayForNew = () => (S.view === 'day' || S.view === 'month') && !lookingBack() ? S.anchor : todayKey();
 function updateAddingTo() {
   const el = $('#addingTo'), d = dayForNew();
-  if (d === todayKey()) { el.hidden = true; return; }
+  if (d === todayKey() && !lookingBack()) { el.hidden = true; return; }
   el.hidden = false;
-  el.innerHTML = `<span>New tasks go to <b>${esc(fmtShort(d))}</b> (${esc(relLabel(d).toLowerCase())}).</span><button type="button" class="link-btn" data-goto-today>Back to today</button>`;
+  el.innerHTML = `<span>${lookingBack() ? 'You’re looking at a past day. New tasks go to <b>today</b>.' : `New tasks go to <b>${esc(fmtShort(d))}</b> (${esc(relLabel(d).toLowerCase())}).`}</span><button type="button" class="link-btn" data-goto-today>Back to today</button>`;
 }
 $('#addingTo').addEventListener('click', e => { if (e.target.closest('[data-goto-today]')) { S.anchor = todayKey(); render(); nameIn.focus(); } });
 $('#addForm').addEventListener('submit', e => {
   e.preventDefault();
   const name = nameIn.value.trim().replace(/\s+/g, ' ');
   if (!name) { nameIn.focus(); return; }
-  addTask(name, S.add.u, S.add.i, dayForNew(), S.pendingLink || '');
+  const day = dayForNew(); if (lookingBack()) S.anchor = day;          // show it where it went
+  addTask(name, S.add.u, S.add.i, day, S.pendingLink || '');
   S.pendingLink = null; renderCaptureNote();
   nameIn.value = ''; S.add = {u: 2, i: 2}; renderAddControls(); closeSug(); nameIn.focus();
 });
@@ -2018,13 +2076,26 @@ sug.addEventListener('click', e => { const li = e.target.closest('[data-n]'); if
 
 /* ---------- edit dialog ---------- */
 const dlg = $('#editDlg'), editForm = $('#editForm');
+// The sheet remembers what it showed (S.edit.from). Saving writes only what you changed since then, so an edit
+// or a snooze that arrives from another device while the sheet is open stays.
+const oneLine = v => String(v || '').trim().replace(/\s+/g, ' ');
+const formOf = t => ({name: oneLine(t.name), day: t.day, notes: (t.notes || '').replace(/\r\n?/g, '\n').trim(), urgency: t.urgency, impact: t.impact});
+const formNow = () => ({name: oneLine($('#editName').value), day: $('#editDay').value, notes: $('#editNotes').value.trim(), urgency: S.edit.u, impact: S.edit.i});
+const editedFields = () => Object.fromEntries(Object.entries(formNow()).filter(([k, v]) => v !== S.edit.from[k]));
 function openEdit(id) {
   const t = S.tasks.get(id); if (!t) return;
-  S.edit = {id, u: t.urgency, i: t.impact};
+  S.edit = {id, u: t.urgency, i: t.impact, from: formOf(t), pausing: false};
   $('#editTid').textContent = tid(t);
   $('#editName').value = t.name;
   $('#editDay').value = t.day; renderDayNote();
   $('#editNotes').value = t.notes || '';
+  touchTask(id);          // opening a ticket is its response; no button needed
+  renderEditInfo(S.tasks.get(id));
+  $('#editControls').innerHTML = controlsHTML('edit', t.urgency, t.impact, '');
+  dlg.showModal();
+}
+function renderEditInfo(t) {
+  $('#editTid').textContent = tid(t);
   $('#editDone').textContent = t.missed ? 'Mark done after all' : t.done ? 'Reopen' : 'Mark done';
   $('#editSnooze').hidden = !!t.done; $('#editDrop').hidden = !!t.done;
   const r = t.ruleId && S.rules.get(t.ruleId), note = $('#editRuleNote');
@@ -2037,57 +2108,94 @@ function openEdit(id) {
   else if (t.done && t.doneAt) times.push(`Done ${fmtDateTime(t.doneAt)}${timeToDone(t) != null ? ` · took ${dur(timeToDone(t))}` : ''}`);
   else if (t.createdAt) times.push(`Open for ${dur(Date.now() - t.createdAt)}`);
   $('#editTimes').innerHTML = times.map(x => `<span>${esc(x)}</span>`).join('');
-  S.edit.pausing = false;
-  touchTask(id);          // opening a ticket is its response; no button needed
-  renderTruceBox();
-  $('#editControls').innerHTML = controlsHTML('edit', t.urgency, t.impact, '');
-  dlg.showModal();
+  if (!S.edit.pausing) renderTruceBox();
 }
-function collectEdit(extra = {}) {
-  const t = S.tasks.get(S.edit.id); if (!t) return null;
-  const name = $('#editName').value.trim().replace(/\s+/g, ' ');
-  const day = $('#editDay').value;
-  if (!name) { $('#editName').focus(); return null; }
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { $('#editDay').focus(); return null; }
-  const np = prio(S.edit.u, S.edit.i);
-  const truce = t.truce && !t.done && np !== prioOf(t) ? truceSnapshot(np, t.truce.start) : t.truce;   // new priority, new targets; same start
-  const v = {...t, name, day, notes: $('#editNotes').value.trim(), urgency: S.edit.u, impact: S.edit.i, truce, ...(day !== t.day ? {carriedFrom: null} : {}), ...extra};
-  return day !== t.day ? fitSnooze(v) : v;
+// The ticket changed while its sheet is open: show the new values, except where you've typed something else.
+function refreshEdit() {
+  const t = S.tasks.get(S.edit.id); if (!t) return;
+  const mine = editedFields(), f = formOf(t), news = Object.keys(f).filter(k => !(k in mine) && f[k] !== S.edit.from[k]);
+  for (const k of news) S.edit.from[k] = f[k];
+  if (news.includes('name')) $('#editName').value = t.name;
+  if (news.includes('notes')) $('#editNotes').value = t.notes || '';
+  if (news.includes('day')) $('#editDay').value = t.day;
+  if (news.includes('urgency')) S.edit.u = t.urgency;
+  if (news.includes('impact')) S.edit.i = t.impact;
+  if (news.includes('urgency') || news.includes('impact')) $('#editControls').innerHTML = controlsHTML('edit', S.edit.u, S.edit.i, '');
+  renderDayNote(); renderEditInfo(t);
 }
-editForm.addEventListener('submit', e => { e.preventDefault(); const t = collectEdit(); if (!t) return; store.save('tasks', t); dlg.close(); toast(`Saved ${tid(t)}`); });
+function applyEdit(t, e) {
+  const v = {...t, ...e}, moved = v.day !== t.day, now = Date.now();
+  if (moved) v.carriedFrom = null;
+  if (t.truce && !t.done) {
+    const start = moved && t.truce.start > now ? truceStartFor(now, v.day) : t.truce.start;      // planned, not started yet: the clock moves with the day
+    if (prioOf(v) !== prioOf(t)) v.truce = retarget(v, start);          // new priority, new targets
+    else if (start !== t.truce.start) v.truce = {...t.truce, start};
+  }
+  return moved ? fitSnooze(v) : v;
+}
+// What you changed in the sheet, or null when it can't be saved like this. lenient: skip an empty name or day instead.
+function validEdits(lenient) {
+  const e = editedFields();
+  for (const [k, bad] of [['name', !e.name], ['day', !/^\d{4}-\d{2}-\d{2}$/.test(e.day || '')]]) {
+    if (!(k in e) || !bad) continue;
+    if (!lenient) { $(k === 'name' ? '#editName' : '#editDay').focus(); return null; }
+    delete e[k];
+  }
+  return e;
+}
+function collectEdit(lenient) {
+  const t = S.tasks.get(S.edit.id);
+  if (!t) { toast('This ticket was deleted on another device. It’s in Settings, under Recently deleted.'); return null; }
+  const e = validEdits(lenient);
+  return e && applyEdit(t, e);
+}
+function keepEdits() { const v = collectEdit(true); if (v && !same(v, S.tasks.get(v.id))) store.save('tasks', v); }
+// Leaving the sheet doesn't throw typing away: pressing outside saves it, and closing with × or Esc offers to.
+function leaveEdit(save) {
+  const id = S.edit.id, t = S.tasks.get(id), e = t ? validEdits(true) : {}, change = t && !same(applyEdit(t, e), t);
+  dlg.close();
+  if (!change) return;
+  const put = () => { const cur = S.tasks.get(id); if (cur) store.save('tasks', applyEdit(cur, e)); };
+  if (!save) return toast(`Closed ${tid(t)} without saving`, put, 'Save changes');
+  put();
+  toast(`Saved ${tid(t)}`, () => { const cur = S.tasks.get(id); if (cur) store.save('tasks', {...cur, ...Object.fromEntries(Object.keys(e).map(k => [k, t[k]])), truce: t.truce, carriedFrom: t.carriedFrom || null, pauses: t.pauses || []}); });
+}
+editForm.addEventListener('submit', e => { e.preventDefault(); const t = collectEdit(); if (!t) return; if (!same(t, S.tasks.get(t.id))) store.save('tasks', t); dlg.close(); toast(`Saved ${tid(t)}`); });
 $('#editDone').addEventListener('click', () => {
-  const cur = S.tasks.get(S.edit.id); if (!cur) return;
-  if (cur.missed) { dlg.close(); return toggleDone(cur.id); }
-  const t = collectEdit(cur.done ? {done: false, dropped: false, doneAt: null} : {done: true, doneAt: Date.now()}); if (!t) return;
+  const cur = S.tasks.get(S.edit.id);
+  if (cur && cur.missed) { keepEdits(); dlg.close(); return toggleDone(cur.id); }
+  let t = collectEdit(); if (!t) return;
+  t = cur.done ? backToDesk(t, cur.doneAt) : {...t, done: true, doneAt: Date.now()};
   if (t.done) S.fresh = {id: t.id, kind: 'done', at: Date.now()};
   const rect = $('#editDone').getBoundingClientRect();
   store.save('tasks', t); dlg.close();
   S.lastFanfare = false;
-  toast(t.done ? celebrateClose(S.tasks.get(t.id), rect) : `Reopened ${tid(t)}`, () => store.save('tasks', {...t, done: cur.done, dropped: !!cur.dropped, doneAt: cur.doneAt, updatedAt: Date.now()}));
+  toast(t.done ? celebrateClose(S.tasks.get(t.id), rect) : `Reopened ${tid(t)}`, undoClose(cur));
   celebrateToast();
 });
-$('#editDelete').addEventListener('click', () => { const id = S.edit.id; dlg.close(); deleteTask(id); });
-$('#editDrop').addEventListener('click', () => { const id = S.edit.id; dlg.close(); dropTask(id); });
+$('#editDelete').addEventListener('click', () => { const id = S.edit.id; keepEdits(); dlg.close(); deleteTask(id); });
+$('#editDrop').addEventListener('click', () => { const id = S.edit.id; keepEdits(); dlg.close(); dropTask(id); });
 // Snooze from the sheet (the only way on touch screens for tickets that aren't carried over)
 $('#editSnooze').addEventListener('click', () => {
-  const id = S.edit.id; dlg.close();
+  const id = S.edit.id; keepEdits(); dlg.close();
   const row = view.querySelector(`[data-id="${CSS.escape(id)}"] .task-inner`);
   if (row) row.scrollIntoView({block: 'center'});
   openSnooze(id, row || $('#taskName'));
 });
-$('#editClose').addEventListener('click', () => dlg.close());
-dlg.addEventListener('click', e => { if (e.target === dlg) dlg.close(); });
+$('#editClose').addEventListener('click', () => leaveEdit(false));
+dlg.addEventListener('cancel', e => { e.preventDefault(); leaveEdit(false); });          // Esc, or Back on Android
+onBackdrop(dlg, () => leaveEdit(true));
 editForm.addEventListener('click', e => { const q = e.target.closest('[data-quick]'); if (q) { $('#editDay').value = addDays(todayKey(), Number(q.dataset.quick)); renderDayNote(); } });
 $('#editDay').addEventListener('input', () => renderDayNote());
 // Moving the day is planning, not snoozing: say so, since the clock keeps running.
 function renderDayNote() {
   const t = S.tasks.get(S.edit.id), day = $('#editDay').value;
-  $('#editDayNote').hidden = !(t && t.truce && !t.done && day > t.day && day > todayKey());
+  $('#editDayNote').hidden = !(t && t.truce && !t.done && t.truce.start <= Date.now() && day > t.day && day > todayKey());
 }
 
 /* ---------- sync & backup sheet ---------- */
 const more = $('#moreDlg');
-let pendingJoin = null, joinOpen = false, unlinkArmed = false, rekeyArmed = false, rekeyBusy = false;
+let linkErr = '', linkBusy = false, pendingJoin = null, joinOpen = false, unlinkArmed = false, rekeyArmed = false, rekeyBusy = false;
 function syncStatus() {
   const s = store.state, pend = store.pendingCount();
   if (!store.key) return {state: 'local', label: 'This device'};
@@ -2119,12 +2227,13 @@ function statusLine() {
 }
 function renderSyncPanel() {
   const p = $('#syncPanel'), k = store.key;
+  const oops = linkErr ? `<p class="link-err" role="alert">${esc(linkErr)}</p>` : '', linkBtn = label => (linkBusy ? 'Checking…' : label), off = linkBusy ? ' disabled' : '';
   let html;
   if (pendingJoin) {
     const n = S.tasks.size;
     html = `<section class="more-sec first"><h3 class="sec-h">Link this device?</h3>
       <p class="note">This connects to the desk whose key starts with <b class="mono">${formatKey(pendingJoin).slice(0, 8)}</b>.${store.key ? ' It replaces the desk this device is linked to now.' : n ? ` The ${n} task${n > 1 ? 's' : ''} already on this device will be merged in.` : ''}</p>
-      <div class="btn-row"><button type="button" class="btn-primary" data-sync="join-yes">Link this device</button><button type="button" class="btn-ghost" data-sync="join-no">Cancel</button></div></section>`;
+      ${oops}<div class="btn-row"><button type="button" class="btn-primary" data-sync="join-yes"${off}>${linkBtn('Link this device')}</button><button type="button" class="btn-ghost" data-sync="join-no">Cancel</button></div></section>`;
   } else if (!k) {
     html = `<p class="lead"><i class="dot" data-state="local"></i>Tasks are saved on this device only.</p>
       <section class="more-sec"><h3 class="sec-h">Sync across devices</h3>
@@ -2132,7 +2241,7 @@ function renderSyncPanel() {
         <div class="btn-row"><button type="button" class="btn-primary" data-sync="create">Turn on sync</button><button type="button" class="btn-ghost" data-sync="have" aria-expanded="${joinOpen}">I have a key</button></div>
         <form class="join-form" id="joinForm"${joinOpen ? '' : ' hidden'}>
           <label class="fl" for="joinKey">Sync key</label>
-          <div class="day-row"><input class="inp mono" id="joinKey" placeholder="TD-XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" class="btn-primary">Link</button></div>
+          <div class="day-row"><input class="inp mono" id="joinKey" placeholder="TD-XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" class="btn-primary"${off}>${linkBtn('Link')}</button></div>${oops}
         </form>
       </section>`;
   } else if (store.state === 'denied') {
@@ -2140,7 +2249,7 @@ function renderSyncPanel() {
     html = `<p class="lead"><i class="dot" data-state="error"></i><span>${statusLine()}</span></p>
       <section class="more-sec"><h3 class="sec-h">Enter the new key</h3>
         <form class="join-form" id="joinForm"><label class="fl" for="joinKey">Sync key</label>
-          <div class="day-row"><input class="inp mono" id="joinKey" placeholder="TD-XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" class="btn-primary">Link</button></div>
+          <div class="day-row"><input class="inp mono" id="joinKey" placeholder="TD-XXXXX-XXXXX-XXXXX-XXXXX" autocapitalize="characters" autocomplete="off" autocorrect="off" spellcheck="false"><button type="submit" class="btn-primary"${off}>${linkBtn('Link')}</button></div>${oops}
         </form>
         <p class="note muted">Find the new key under Settings on the device where it was changed. This device then reloads your desk from sync.</p>
         <div class="btn-row"><button type="button" class="btn-ghost" data-sync="unlink-yes">Unlink this device instead</button></div>
@@ -2161,7 +2270,7 @@ function renderSyncPanel() {
       <section class="more-sec"><div class="btn-row"><button type="button" class="btn-ghost" data-sync="now">Sync now</button>${unlinkArmed || rekeyArmed ? '' : '<button type="button" class="btn-ghost" data-sync="rekey">Change sync key</button><button type="button" class="btn-ghost" data-sync="unlink">Unlink this device</button>'}</div>
         ${unlinkArmed ? `<p class="note">This removes the copy on this device. Your tasks stay in sync storage and come back if you link again with the key.</p>
           <div class="btn-row"><button type="button" class="btn-ghost danger" data-sync="unlink-yes">Unlink and clear this device</button><button type="button" class="btn-ghost" data-sync="unlink-no">Cancel</button></div>` : ''}
-        ${rekeyArmed ? `<p class="note">This makes a new key and moves your whole desk to it. <b>The current key stops working straight away</b>, so use this if it may have been seen by someone else. Your other devices will ask for the new key, and anything on them that hasn’t synced yet is lost.</p>
+        ${rekeyArmed ? `<p class="note">This makes a new key and moves your whole desk to it. <b>The current key stops working straight away</b>, so use this if it may have been seen by someone else. Your other devices will ask for the new key and stop getting notifications until you turn them on there again. Anything on them that hasn’t synced yet is lost.${NS.email ? ` Email alerts keep going to ${esc(NS.email.address)}.` : ''}</p>
           <div class="btn-row"><button type="button" class="btn-primary" data-sync="rekey-yes"${rekeyBusy ? ' disabled' : ''}>${rekeyBusy ? 'Changing…' : 'Change key now'}</button><button type="button" class="btn-ghost" data-sync="rekey-no">Cancel</button></div>` : ''}</section>`;
   }
   if (p.dataset.sig === html) return;
@@ -2185,6 +2294,20 @@ async function copyText(text, what) {
   try { await navigator.clipboard.writeText(text); toast(`${what} copied`); }
   catch { const el = $('#keyText'); if (el) { const r = document.createRange(); r.selectNodeContents(el); const s = getSelection(); s.removeAllRanges(); s.addRange(r); } toast('Select the key and copy it.'); }
 }
+// Look the key up before linking: a typo mustn't open a new empty desk, or drop the one that's here.
+async function tryLink(key) {
+  if (linkBusy) return;
+  linkBusy = true; linkErr = ''; renderSyncPanel();
+  let ok = true;
+  try { await guestApi({action: 'check'}, 'Bearer ' + key, '/api/sync'); }
+  catch (e) {
+    ok = e.status === 503 && !store.key;          // no database on this server yet: link anyway, the panel then says what's missing
+    linkErr = e.code === 'no_desk' ? 'No desk uses that key, so nothing was linked. Check each character. If the key is brand new, wait until the other device says Synced.' : e.message;
+  }
+  linkBusy = false;
+  if (ok) { linkErr = ''; return linkTo(key, 'Linked. Your tasks are syncing.'); }
+  renderSyncPanel(); if ($('#joinKey')) $('#joinKey').focus();
+}
 function linkTo(key, msg) {
   if (store.key) { disablePush(true, store.key); store.unlink(); }
   store.link(key);
@@ -2195,9 +2318,9 @@ $('#syncPanel').addEventListener('click', e => {
   const b = e.target.closest('[data-sync]'); if (!b) return;
   const a = b.dataset.sync;
   if (a === 'create') linkTo(newKeyValue(), 'Sync is on. Scan the code on your other devices.');
-  else if (a === 'have') { joinOpen = !joinOpen; renderSyncPanel(); if (joinOpen) $('#joinKey').focus(); }
-  else if (a === 'join-yes') linkTo(pendingJoin, 'Linked. Your tasks are syncing.');
-  else if (a === 'join-no') { pendingJoin = null; renderSyncPanel(); }
+  else if (a === 'have') { joinOpen = !joinOpen; linkErr = ''; renderSyncPanel(); if (joinOpen) $('#joinKey').focus(); }
+  else if (a === 'join-yes') tryLink(pendingJoin);
+  else if (a === 'join-no') { pendingJoin = null; linkErr = ''; renderSyncPanel(); }
   else if (a === 'copykey') copyText(formatKey(store.key), 'Key');
   else if (a === 'copylink') copyText(joinLink(store.key), 'Link');
   else if (a === 'now') store.sync();
@@ -2212,16 +2335,17 @@ $('#syncPanel').addEventListener('submit', e => {
   e.preventDefault();
   const k = normalizeKey($('#joinKey').value);
   if (!k) { $('#joinKey').focus(); return toast('That isn’t a complete key. It looks like TD-XXXXX-XXXXX-XXXXX-XXXXX.'); }
-  linkTo(k, 'Linked. Your tasks are syncing.');
+  if (k === store.key && store.state !== 'denied') return toast('This device is already linked to that desk.');
+  tryLink(k);
 });
 async function changeKey() {
   if (rekeyBusy) return;
   if (store.state !== 'synced' || store.pendingCount()) return toast('Wait until everything shows as synced, then try again.');
   rekeyBusy = true; renderSyncPanel();
   const newKey = newKeyValue();
-  await openLink(); const link = myGuestLink;
+  await openLink(); const link = myGuestLink, sub = await currentSub();
   try {
-    await guestApi({action: 'rekey', newKey}, null, '/api/sync');
+    await guestApi({action: 'rekey', newKey, endpoint: sub ? sub.endpoint : undefined}, null, '/api/sync');
     store.key = newKey; lsSet(K.key, newKey);
     rekeyArmed = false;
     toast('New key is active. Enter it on your other devices.');
@@ -2249,8 +2373,8 @@ $('#trashPanel').addEventListener('click', e => {
 $('#openMore').addEventListener('click', openMore);
 $('#sync').addEventListener('click', openMore);
 $('#moreClose').addEventListener('click', () => more.close());
-more.addEventListener('click', e => { if (e.target === more) more.close(); });
-more.addEventListener('close', () => { pendingJoin = null; });
+onBackdrop(more, () => more.close());
+more.addEventListener('close', () => { pendingJoin = null; linkErr = ''; });
 
 function saveFile(filename, text, type) {
   const blob = new Blob([text], {type});
@@ -2267,7 +2391,8 @@ function saveFile(filename, text, type) {
   setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   toast('Exported ' + filename);
 }
-const csvCell = v => { const s = v == null ? '' : String(v); return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+// Text that a spreadsheet would run as a formula gets a ' in front: guests can name tickets anything.
+const csvCell = v => { let s = v == null ? '' : String(v); if (/^[=+\-@\t\r]/.test(s) && !/^-?\d+(\.\d+)?$/.test(s)) s = "'" + s; return /[",\n\r]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
 $('#expCsv').addEventListener('click', () => {
   const rows = [['Ticket', 'Task', 'Priority', 'Urgency', 'Impact', 'Status', 'Opened', 'Done', 'Hours to done', 'Planned day', 'Carried from', 'Repeats', 'From guest', 'Notes', 'Comments']];
   for (const t of all().sort((a, b) => (a.seq || 0) - (b.seq || 0))) {
@@ -2478,7 +2603,7 @@ $('#guestPanel').addEventListener('click', async e => {
 });
 $('#openGuests').addEventListener('click', openGuests);
 $('#guestClose').addEventListener('click', () => guestDlg.close());
-guestDlg.addEventListener('click', e => { if (e.target === guestDlg) guestDlg.close(); });
+onBackdrop(guestDlg, () => guestDlg.close());
 setInterval(() => {
   if (!guestDlg.open) return;
   if (GS.active && new Date(GS.active.expiresAt) <= Date.now()) GS.active = null;
@@ -2734,7 +2859,7 @@ function pastReasons() {
   return [...m.values()].sort((a, b) => b.at - a.at).slice(0, 3).map(c => c.text);
 }
 function openSnooze(id, btn) {
-  const pop = $('#snoozePop'), past = pastReasons(); snoozeFor = id; snoozePicked = false;
+  const pop = $('#snoozePop'), past = pastReasons(), tk = S.tasks.get(id); snoozeFor = id; snoozePicked = false;
   const tomorrow = addDays(todayKey(), 1);
   pop.innerHTML = `<label class="fl" for="snzReason">Why are you snoozing this?</label>
     <input class="inp" id="snzReason" maxlength="200" placeholder="e.g. waiting for the invoice" autocomplete="off" enterkeyhint="next">
@@ -2742,7 +2867,7 @@ function openSnooze(id, btn) {
     <p class="snz-err" id="snzErr" hidden>Add a short reason first.</p>
     ${snoozeOptions().map(([l, d]) => `<button type="button" role="menuitem" data-snz="${d}"><span>${l}</span><small>${esc(fmtShort(d))}</small></button>`).join('')}
     <div class="snz-pick"><label class="sr" for="snzDay">Pick a day</label><input class="inp" type="date" id="snzDay" min="${tomorrow}" value="${addDays(todayKey(), 3)}"><button type="button" class="mini" data-snz="pick">Snooze</button></div>
-    <p class="snz-note">TRUCE pauses until that day.</p>`;
+    ${tk && tk.noTruce ? '' : `<p class="snz-note">TRUCE pauses until ${tk && hoursOf(tk) ? 'your working hours that day' : `${morningText()} that day`}.</p>`}`;
   pop.hidden = false;
   const r = btn.getBoundingClientRect(), w = pop.offsetWidth, h = pop.offsetHeight;
   pop.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
@@ -2756,7 +2881,7 @@ function snoozeTask(id, day, reason) {
   const t = S.tasks.get(id); if (!t) return;
   const now = Date.now(), comment = {at: now, kind: 'snooze', to: day, text: reason};
   store.save('tasks', {...t, day, carriedFrom: null, keptOn: null, ackAt: t.ackAt || (t.truce ? now : null), comments: [...(t.comments || []), comment].slice(-30),
-    ...(t.noTruce ? {} : {pauses: [...endSnooze(t.pauses, now), snoozePause(now, day, reason)].slice(-MAX_PAUSES)})});
+    ...(t.noTruce ? {} : {pauses: [...endSnooze(t.pauses, now), snoozePause(now, day, reason, hoursOf(t))].slice(-MAX_PAUSES)})});
   toast(`Snoozed ${tid(t)} to ${fmtShort(day)}${t.noTruce ? '' : ', TRUCE paused'}`, undoDay(id, t));
 }
 function unsnooze(id) {
@@ -2798,11 +2923,12 @@ function renderCaptureNote() {
   el.innerHTML = `<span>Link saved to the ticket’s notes: <b>${esc(label.length > 48 ? label.slice(0, 47) + '…' : label)}</b></span><button type="button" class="link-btn" data-drop-link>Don’t save it</button>`;
 }
 $('#captureNote').addEventListener('click', e => { if (e.target.closest('[data-drop-link]')) { S.pendingLink = null; renderCaptureNote(); } });
+const unescapeLink = s => { try { return decodeURIComponent(s.replace(/%(?![0-9a-f]{2})/gi, '%25')); } catch { return s; } };          // “50% off” isn't an escape
 function checkCapture() {
   const q = new URLSearchParams(location.search);
   const hm = /^#new=(.*)$/.exec(location.hash);
   const focusOnly = q.get('focus') === 'new';
-  let text = q.get('new') || q.get('text') || (hm ? decodeURIComponent(hm[1].replace(/\+/g, ' ')) : '');
+  let text = q.get('new') || q.get('text') || (hm ? unescapeLink(hm[1].replace(/\+/g, ' ')) : '');
   const title = q.get('title') || '';
   let link = q.get('url') || '';
   if (!text && !title && !link && !focusOnly) return false;
@@ -2867,7 +2993,7 @@ $('#findOut').addEventListener('keydown', e => {
 });
 $('#findOut').addEventListener('click', e => { const r = e.target.closest('[data-find]'); if (r) { findDlg.close(); openEdit(r.dataset.find); } });
 $('#findClose').addEventListener('click', () => findDlg.close());
-findDlg.addEventListener('click', e => { if (e.target === findDlg) findDlg.close(); });
+onBackdrop(findDlg, () => findDlg.close());
 
 /* ---------- Done: menus and chart tooltips ---------- */
 $('#exportPop').addEventListener('click', e => {
@@ -2899,9 +3025,9 @@ addEventListener('scroll', () => { tt.hidden = true; }, {passive: true});
 // Two clocks per ticket:
 //   response   from when the ticket arrives to your first touch of it (opening, snoozing, pausing or
 //              finishing it). For a guest's ticket: from when they sent it to when you accepted it.
-//   resolution from when it's opened (or the start of the day it's planned for) to done.
+//   resolution from when it's opened (or 9 am on the day it's planned for) to done.
 // Paused time doesn't count, and neither does time outside your working hours if you set any.
-// Snoozing pauses the ticket from that moment to the start of the day it's snoozed to.
+// Snoozing pauses the ticket from that moment to the morning (9 am) of the day it's snoozed to.
 // Targets and working hours are copied onto the ticket when it opens, so later changes only
 // affect new tickets.
 const MIN = 6e4, HOUR = 36e5, DAY = 864e5;
@@ -2912,9 +3038,15 @@ const TRUCE_DEFAULTS = {1: {resp: 15 * MIN, res: 4 * HOUR}, 2: {resp: HOUR, res:
 const LEARN = {window: 10, gain: 0.05, cap: 0.25, decay: 0.98};
 const PAUSE_REASONS = [['waiting', 'Waiting on someone else'], ['blocked', 'Blocked by something'], ['energy', 'Unwell or low energy'], ['away', 'Travelling or away'], ['offhours', 'Outside my working hours'], ['other', 'Other…']];
 const PAUSE_FOR = [[30 * MIN, '30 minutes'], [HOUR, '1 hour'], [2 * HOUR, '2 hours'], [4 * HOUR, '4 hours'], [DAY, '1 day'], [3 * DAY, '3 days'], [7 * DAY, '1 week']];
-const pauseLabel = p => p.reason === 'snooze' ? `Snoozed${p.note ? `: ${p.note}` : ''}` : p.reason === 'other' ? (p.note || 'Other') : ((PAUSE_REASONS.find(r => r[0] === p.reason) || [, 'Paused'])[1] + (p.note ? `: ${p.note}` : ''));
+const pauseLabel = p => p.reason === 'closed' ? 'Closed' : p.reason === 'snooze' ? `Snoozed${p.note ? `: ${p.note}` : ''}` : p.reason === 'other' ? (p.note || 'Other') : ((PAUSE_REASONS.find(r => r[0] === p.reason) || [, 'Paused'])[1] + (p.note ? `: ${p.note}` : ''));
 const startOfDayMs = k => +parseKey(k);
-const truceStartFor = (openedAt, day) => Math.max(openedAt, startOfDayMs(day));
+// A ticket planned for or snoozed to a later day starts its clock at 9 am on that day, or with your working
+// hours if you've set them (then only those count anyway). One opened on the day starts straight away.
+const MORNING = 9;
+const clockStart = (day, wh) => wh ? startOfDayMs(day) : parseKey(day).setHours(MORNING, 0, 0, 0);
+const truceStartFor = (openedAt, day, planned) => planned || day > keyOf(new Date(openedAt)) ? Math.max(openedAt, clockStart(day, truceHours())) : openedAt;
+const morningText = () => new Date(2024, 0, 1, MORNING).toLocaleTimeString(undefined, {hour: 'numeric'});
+const hoursOf = t => (t.truce && validHours(t.truce.wh) ? t.truce.wh : null);
 
 /* working hours: null = around the clock; else {d: [1..7 Mon..Sun], f: minutes from midnight, t: minutes} */
 const validHours = h => !!(h && Array.isArray(h.d) && h.d.length && h.d.every(x => x >= 1 && x <= 7) && h.f >= 0 && h.t <= 1440 && h.f < h.t);
@@ -2979,17 +3111,24 @@ function activeSpan(t, from, to, wh) {     // working time between two moments, 
 }
 // The pause in force now; if several overlap, the one that lasts longest.
 const activePause = (t, now = Date.now()) => (t.pauses || []).filter(p => p.from <= now && now < pauseEnd(p)).sort((a, b) => pauseEnd(b) - pauseEnd(a))[0] || null;
-const snoozePause = (at, day, text) => ({from: at, until: startOfDayMs(day), reason: 'snooze', note: text});
+const snoozePause = (at, day, text, wh) => ({from: at, until: clockStart(day, wh), reason: 'snooze', note: text});
 const endSnooze = (pauses, at) => (pauses || []).map(p => p.reason === 'snooze' && pauseEnd(p) > at ? {...p, endedAt: Math.max(p.from, at)} : p);
 // A snoozed ticket whose day was brought forward is only paused until that day.
-const fitSnooze = t => t.pauses && !t.done ? {...t, pauses: endSnooze(t.pauses, Math.max(Date.now(), startOfDayMs(t.day)))} : t;
+const fitSnooze = t => t.pauses && !t.done ? {...t, pauses: endSnooze(t.pauses, t.day > todayKey() ? clockStart(t.day, hoursOf(t)) : Date.now())} : t;
+// Planned or snoozed before clocks began at 9: move a start that's still to come from midnight to the morning.
+function withMorning(t) {
+  if (t.done || !t.truce || hoursOf(t)) return null;
+  const now = Date.now(), later = ms => { const k = ms > now && keyOf(new Date(ms)); return k && ms === startOfDayMs(k) ? clockStart(k) : ms; };
+  const start = later(t.truce.start), pauses = (t.pauses || []).map(p => p.reason !== 'snooze' ? p : p.endedAt ? {...p, endedAt: later(p.endedAt)} : {...p, until: later(p.until)});
+  return start !== t.truce.start || !same(pauses, t.pauses || []) ? {...t, truce: {...t.truce, start}, ...(t.pauses ? {pauses} : {})} : null;
+}
 function withSnoozePauses(t) {             // null when there's nothing to add
   if (t.noTruce || !t.comments) return null;
   const sn = t.comments.filter(c => c.kind === 'snooze' && c.to), have = new Set((t.pauses || []).filter(p => p.reason === 'snooze').map(p => p.from));
   const add = sn.map((c, i) => {
     if (have.has(c.at)) return null;
-    const p = snoozePause(c.at, c.to, c.text), next = sn[i + 1];
-    const end = Math.min(p.until, next ? next.at : Infinity, !next && t.day < c.to ? Math.max(c.at, startOfDayMs(t.day)) : Infinity);      // snoozed again, or moved back by hand
+    const p = snoozePause(c.at, c.to, c.text, hoursOf(t)), next = sn[i + 1];
+    const end = Math.min(p.until, next ? next.at : Infinity, !next && t.day < c.to ? Math.max(c.at, clockStart(t.day, hoursOf(t))) : Infinity);      // snoozed again, or moved back by hand
     return end < p.until ? {...p, endedAt: end} : p;
   }).filter(Boolean);
   return add.length ? {...t, pauses: [...(t.pauses || []), ...add].sort((a, b) => a.from - b.from)} : null;
@@ -3036,12 +3175,15 @@ function truceSnapshot(p, start, extra) {
   return {start, resp: Math.round(workTarget(b.resp, wh) + L.resp.v), res: Math.round(workTarget(b.res, wh) + L.res.v),
     learnedResp: Math.round(L.resp.v), learnedRes: Math.round(L.res.v), ...(wh ? {wh} : {}), ...(extra || {})};
 }
+// New targets for a ticket whose priority changed. It keeps its start, and a guest's waiting time.
+const retarget = (t, start = t.truce.start) => truceSnapshot(prioOf(t), start, t.truce.respStart ? {respStart: t.truce.respStart} : null);
 const shortWhen = ms => (keyOf(new Date(ms)) === todayKey() ? fmtTime(ms) : fmtDateTime(ms));
+const snoozeEnd = p => { const k = keyOf(new Date(pauseEnd(p))); return k === todayKey() ? fmtTime(pauseEnd(p)) : fmtShort(k); };
 function truceChip(t) {
   const st = truceState(t); if (!st || t.dropped) return '';
   if (instant(t)) return '<span class="tc paused">Logged after the fact</span>';
   if (t.done) return st.res.met ? '<span class="tc ok">Within TRUCE</span>' : `<span class="tc bad">TRUCE missed by ${durW(st.res.over, st.wh)}</span>`;
-  if (st.pause) return `<span class="tc paused">${ICON.pause}${st.pause.reason === 'snooze' ? `TRUCE paused until ${esc(fmtShort(keyOf(new Date(pauseEnd(st.pause)))))}` : `Paused until ${esc(shortWhen(pauseEnd(st.pause)))}`}</span>`;
+  if (st.pause) return `<span class="tc paused">${ICON.pause}${st.pause.reason === 'snooze' ? `TRUCE paused until ${esc(snoozeEnd(st.pause))}` : `Paused until ${esc(shortWhen(pauseEnd(st.pause)))}`}</span>`;
   if (!st.started) return '';
   const k = t.ackAt ? 'res' : 'resp', x = st[k], off = st.off ? ' · off the clock' : '';
   if (x.left > 0) return `<span class="tc ${st.off ? 'paused' : x.left < x.target * 0.25 ? 'warn' : 'ok'}">${k === 'resp' ? 'Respond' : 'Resolve'} in ${durW(x.left, st.wh)}${off}</span>`;
@@ -3094,7 +3236,7 @@ function renderTruceBox() {
   el.innerHTML = `<div class="tr-head"><span class="fl">TRUCE</span><small>Time to Resolve Under Current Energy${wh ? ` · clock runs ${esc(hoursText(wh))}` : ''}</small></div>
     ${line('resp', 'Response')}${line('res', 'Resolution')}
     ${t.done ? '' : pz
-      ? `<div class="tr-pause on"><span>${ICON.pause}Paused: <b>${esc(pauseLabel(pz))}</b> · resumes ${esc(pz.reason === 'snooze' ? fmtShort(keyOf(new Date(pauseEnd(pz)))) : shortWhen(pauseEnd(pz)))}</span><button type="button" class="mini" data-tr="resume">${pz.reason === 'snooze' ? 'Bring back to today' : 'Resume now'}</button></div>`
+      ? `<div class="tr-pause on"><span>${ICON.pause}Paused: <b>${esc(pauseLabel(pz))}</b> · resumes ${esc(pz.reason === 'snooze' ? snoozeEnd(pz) : shortWhen(pauseEnd(pz)))}</span><button type="button" class="mini" data-tr="resume">${pz.reason === 'snooze' && t.day > todayKey() ? 'Bring back to today' : 'Resume now'}</button></div>`
       : S.edit.pausing ? pauseFormHTML() : '<div><button type="button" class="link-btn" data-tr="pause">Pause TRUCE…</button></div>'}
     ${past.length ? `<details class="tr-hist"><summary>${past.length} earlier pause${past.length > 1 ? 's' : ''} · ${dur(past.reduce((a, p) => a + Math.min(pauseEnd(p), Date.now()) - p.from, 0))} in total</summary><ul>${past.map(p => `<li>${esc(pauseLabel(p))} · ${dur(Math.min(pauseEnd(p), Date.now()) - p.from)} · ${esc(fmtDateTime(p.from))}</li>`).join('')}</ul></details>` : ''}`;
 }
@@ -3103,7 +3245,7 @@ $('#editTruce').addEventListener('click', e => {
   const id = S.edit.id, a = b.dataset.tr;
   if (a === 'pause') { S.edit.pausing = true; renderTruceBox(); $('#pzReason').focus(); return; }
   if (a === 'cancel') { S.edit.pausing = false; return renderTruceBox(); }
-  if (a === 'resume') { resumeTruce(id); $('#editDay').value = S.tasks.get(id).day; renderDayNote(); return renderTruceBox(); }
+  if (a === 'resume') { resumeTruce(id); $('#editDay').value = S.edit.from.day = S.tasks.get(id).day; renderDayNote(); return renderTruceBox(); }
   if (a === 'dopause') {
     const reason = $('#pzReason').value, note = $('#pzNote').value.trim().replace(/\s+/g, ' ').slice(0, 120), ms = Number($('#pzFor').value);
     if (reason === 'other' && !note) { $('#pzNote').focus(); return toast('Say briefly why you’re pausing.'); }
@@ -3140,10 +3282,10 @@ function renderTrucePanel() {
       </div>
       <p class="note muted">Use m, h, d or w, like 15m, 4h, 3d or 1w.</p>
       <fieldset class="wh"><legend class="fl">Working hours</legend>
-        <label class="tgl"><input type="checkbox" id="whOn"${wh ? ' checked' : ''}><span><b>Only count my working hours</b><small>Off: TRUCE clocks run 24 hours a day, every day</small></span></label>
+        <label class="tgl"><input type="checkbox" id="whOn"${wh ? ' checked' : ''}><span><b>Only count my working hours</b><small>Off: TRUCE clocks run 24 hours a day. Tickets planned for or snoozed to a later day start at ${morningText()}.</small></span></label>
         <div class="wh-set" id="whSet"${wh ? '' : ' hidden'}>
           <div class="daypick" id="whDays" role="group" aria-label="Working days">${DOW.map((d, n) => `<button type="button" data-wd="${n + 1}" aria-pressed="${show.d.includes(n + 1)}" aria-label="${d}">${d.slice(0, 2)}</button>`).join('')}</div>
-          <div class="wh-times"><label class="sr" for="whFrom">From</label><input class="inp" type="time" id="whFrom" value="${hhmm(show.f)}"><span>to</span><label class="sr" for="whTo">To</label><input class="inp" type="time" id="whTo" value="${hhmm(show.t)}"></div>
+          <div class="wh-times"><label class="sr" for="whFrom">From</label><input class="inp" type="time" id="whFrom" value="${hhmm(show.f)}"><span>to</span><label class="sr" for="whTo">To</label><input class="inp" type="time" id="whTo" value="${hhmm(show.t % 1440)}"></div>
           <p class="note muted">Clocks stop outside these hours. A 1-day target then means one working day, and 1 week means your working days in a week.</p>
         </div>
       </fieldset>
@@ -3167,8 +3309,9 @@ $('#trucePanel').addEventListener('submit', e => {
   if ($('#whOn').checked) {
     const mins = v => { const m = /^(\d\d):(\d\d)$/.exec(v || ''); return m ? Number(m[1]) * 60 + Number(m[2]) : NaN; };
     hours = {d: [...$('#whDays').querySelectorAll('[aria-pressed="true"]')].map(b => Number(b.dataset.wd)), f: mins($('#whFrom').value), t: mins($('#whTo').value)};
+    if (hours.t === 0) hours.t = 1440;          // 00:00 as the end means midnight at the end of the day
     if (!hours.d.length) return toast('Pick at least one working day.');
-    if (!(hours.f < hours.t)) return toast('Working hours need a start time before the end time.');
+    if (!(hours.f < hours.t)) return toast('Working hours need to end later the same day (midnight is fine).');
   }
   store.save('settings', {...(S.settings.get('truce') || {}), id: 'truce', targets, hours});
   renderTrucePanel(); toast(`TRUCE settings saved. New tickets run ${hours ? hoursText(hours) : 'around the clock'}.`);
@@ -3188,7 +3331,7 @@ function truceInsightsHTML(items) {
   const rate = (k, arr) => { const f = arr.map(t => truceState(t)[k]).filter(x => x.final); return {met: f.filter(x => x.met).length, n: f.length}; };
   const pct = r => r.n ? Math.round(100 * r.met / r.n) + '%' : '–';
   const R = rate('resp', withT), Z = rate('res', withT), L = truceLearned();
-  const paused = withT.flatMap(t => t.pauses || []);
+  const paused = withT.flatMap(t => t.pauses || []).filter(p => p.reason !== 'closed');
   const reasons = {};
   for (const p of paused) { const k = pauseLabel(p).split(':')[0]; reasons[k] = (reasons[k] || 0) + 1; }
   const topReason = Object.entries(reasons).sort((a, b) => b[1] - a[1])[0];
@@ -3204,11 +3347,13 @@ function truceInsightsHTML(items) {
 }
 
 /* keep countdowns fresh without touching what you're typing */
-setInterval(() => {
+function refreshClocks() {
   if (document.hidden || !S.loaded || GUEST) return;
-  if (S.view !== 'done' && !sw && $('#snoozePop').hidden) render();
+  if (S.view !== 'done' && !sw && !S.reqEdit && $('#snoozePop').hidden) render();
   if (dlg.open && !S.edit.pausing) renderTruceBox();
-}, 60000);
+}
+setInterval(refreshClocks, 60000);
+document.addEventListener('visibilitychange', refreshClocks);          // and straight away when you come back
 
 /* ---------- celebrations: a reward schedule that thins out ---------- */
 // Continuous reinforcement while a habit forms, then unpredictable (variable-ratio) rewards,

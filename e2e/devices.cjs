@@ -40,7 +40,7 @@ const newKey = () => Array.from({length: 20}, () => '0123456789ABCDEFGHJKMNPQRST
     await snooze(B, 'Renew passport', dk(12), 'waiting for photos'); await settled(B);
     let t = await named(B, 'Renew passport');
     assert.equal(t.day, dk(12)); assert.equal(t.pauses.length, 1);
-    assert.deepEqual([t.pauses[0].reason, t.pauses[0].until, t.pauses[0].from], ['snooze', +at(12), t.comments[0].at], 'TRUCE paused from the snooze to the start of that day');
+    assert.deepEqual([t.pauses[0].reason, t.pauses[0].until, t.pauses[0].from], ['snooze', +at(12, 9), t.comments[0].at], 'TRUCE paused from the snooze to 9 am on that day');
     await slow(A, 1500);                              // the first answer after a night is slow: the database was asleep
     await wake(A, at(1, 8)); await A.waitForTimeout(700);
     await settled(A);
